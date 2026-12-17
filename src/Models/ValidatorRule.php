@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use OpenApi\Attributes as OA;
 use ThreeLeaf\ValidationEngine\Constants\ValidatorEngineConstants;
 use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
 use ThreeLeaf\ValidationEngine\Traits\HasCompositeKey;
@@ -24,37 +25,38 @@ use ThreeLeaf\ValidationEngine\Traits\HasCompositeKey;
  * @method static static create(array $attributes = []) Create a new model instance.
  * @method static static find(mixed $id) Find a model by its primary key.
  * @method static static query() Begin querying the model.
- *
- * @OA\Schema(
- *     schema="ValidatorRule",
- *     required={"validator_id", "rule_id", "order_number", "active_status"},
- *     @OA\Property(
- *         property="validator_id",
- *         type="string",
- *         format="uuid",
- *         description="The unique ID of the validator associated with this rule.",
- *         example="123e4567-e89b-12d3-a456-426614174000"
- *     ),
- *     @OA\Property(
- *         property="rule_id",
- *         type="string",
- *         format="uuid",
- *         description="The unique ID of the rule associated with this validator.",
- *         example="456e7890-e89b-12d3-a456-426614174001"
- *     ),
- *     @OA\Property(
- *         property="order_number",
- *         type="integer",
- *         description="The order in which the rule should be applied.",
- *         example=1
- *     ),
- *     @OA\Property(
- *         property="active_status",
- *         ref="#/components/schemas/ActiveStatus",
- *         description="Indicates whether the rule is currently active or inactive in the validator."
- *     )
- * )
  */
+#[OA\Schema(
+    schema: 'ValidatorRule',
+    required: ['validator_id', 'rule_id', 'order_number', 'active_status'],
+    properties: [
+        new OA\Property(
+            property: 'validator_id',
+            type: 'string',
+            format: 'uuid',
+            description: 'The unique ID of the validator associated with this rule.',
+            example: '123e4567-e89b-12d3-a456-426614174000',
+        ),
+        new OA\Property(
+            property: 'rule_id',
+            type: 'string',
+            format: 'uuid',
+            description: 'The unique ID of the rule associated with this validator.',
+            example: '456e7890-e89b-12d3-a456-426614174001',
+        ),
+        new OA\Property(
+            property: 'order_number',
+            type: 'integer',
+            description: 'The order in which the rule should be applied.',
+            example: 1,
+        ),
+        new OA\Property(
+            property: 'active_status',
+            ref: '#/components/schemas/ActiveStatus',
+            description: 'Indicates whether the rule is currently active or inactive in the validator.',
+        ),
+    ],
+)]
 class ValidatorRule extends Model
 {
     use HasCompositeKey;

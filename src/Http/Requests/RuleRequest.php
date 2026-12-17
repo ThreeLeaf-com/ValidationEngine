@@ -3,21 +3,31 @@
 namespace ThreeLeaf\ValidationEngine\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use OpenApi\Attributes as OA;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 
 /**
  * Validates a {@link Rule} request.
  *
- * @OA\Schema(
- *     schema="RuleRequest",
- *     required={"attribute", "rule_type"},
- *     @OA\Property(property="attribute", type="string", description="The attribute being validated"),
- *     @OA\Property(property="rule_type", type="string", description="The type of the validation rule"),
- *     @OA\Property(property="parameters", type="string", description="JSON-encoded parameters specific to the rule type"),
- * )
- *
  * @mixin Rule
  */
+#[OA\Schema(
+    schema: 'RuleRequest',
+    required: ['attribute', 'rule_type'],
+    properties: [
+        new OA\Property(property: 'attribute', type: 'string', description: 'The attribute being validated'),
+        new OA\Property(
+            property: 'rule_type',
+            type: 'string',
+            description: 'The type of the validation rule',
+        ),
+        new OA\Property(
+            property: 'parameters',
+            type: 'string',
+            description: 'JSON-encoded parameters specific to the rule type',
+        ),
+    ],
+)]
 class RuleRequest extends FormRequest
 {
     /**

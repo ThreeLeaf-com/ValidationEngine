@@ -65,6 +65,26 @@ class GenerateOpenApiScriptTest extends TestCase
         $document = json_decode(file_get_contents($documentPath), true);
         $this->assertIsArray($document, 'The OpenAPI document should be a JSON object.');
         $this->assertArrayHasKey('openapi', $document, 'The OpenAPI document should declare its version.');
+        $this->assertSame('Generated API', $document['info']['title'] ?? null, 'The OpenAPI document should have an Info block.');
+        $this->assertNotEmpty($document['paths'] ?? [], 'The OpenAPI document should have paths.');
+        $this->assertNotEmpty($document['components']['schemas'] ?? [], 'The OpenAPI document should have schemas.');
+        $this->assertStringNotContainsString('Required @OA', $output, 'swagger-php should not report a missing element.');
+    }
+
+    /** Test that the script exits with code 1 and writes no document when the source has no paths. */
+    #[Test]
+    #[Group('integration')]
+    public function scriptFailsWhenNoPathsAreFound()
+    {
+        $script = file_get_contents($this->root . '/util/generate-open-api.php');
+        $autoloader = '<?php require ' . var_export($this->root . '/vendor/autoload.php', true) . ';';
+
+        [$exitCode, $output, , $wroteDocument] = $this->runInSandbox($script, $autoloader);
+
+        $this->assertSame(1, $exitCode, "The script should exit with code 1. Output:\n{$output}");
+        $this->assertStringContainsString('The document is incomplete (0 paths)', $output);
+        $this->assertStringNotContainsString('generated successfully', $output);
+        $this->assertFalse($wroteDocument, 'The script should not write an incomplete document.');
     }
 
     /** Test that the script exits with code 1 when generation fails, so the install fails too. */
@@ -118,7 +138,7 @@ class GenerateOpenApiScriptTest extends TestCase
      * @param string               $autoloader PHP source to write as vendor/autoload.php.
      * @param array<string,string> $env        Extra environment variables for the PHP process.
      *
-     * @return array{0: int, 1: string, 2: bool} Exit code, combined output, and whether target/ was created.
+     * @return array{0: int, 1: string, 2: bool, 3: bool} Exit code, combined output, whether target/ was created, and whether the document was written.
      */
     private function runInSandbox(string $script, string $autoloader, array $env = []): array
     {
@@ -132,7 +152,7 @@ class GenerateOpenApiScriptTest extends TestCase
 
             [$exitCode, $output] = $this->runScript($sandbox . '/util/generate-open-api.php', $env);
 
-            return [$exitCode, $output, is_dir($sandbox . '/target')];
+            return [$exitCode, $output, is_dir($sandbox . '/target'), is_file($sandbox . '/target/api-docs.json')];
         } finally {
             $this->removeDirectory($sandbox);
         }

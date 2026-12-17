@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use OpenApi\Attributes as OA;
 use ThreeLeaf\ValidationEngine\Constants\ValidatorEngineConstants;
 use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
 
@@ -26,50 +27,51 @@ use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
  * @method static static create(array $attributes = []) Create a new model instance.
  * @method static static find(mixed $id) Find a model by its primary key.
  * @method static static query() Begin querying the model.
- *
- * @OA\Schema(
- *     schema="Validator",
- *     required={"validator_id", "name"},
- *     @OA\Property(
- *         property="validator_id",
- *         type="string",
- *         format="uuid",
- *         description="The unique ID of the validator",
- *         example="3f39e1b8-2d36-49cf-a567-12345abcde67"
- *     ),
- *     @OA\Property(
- *         property="name",
- *         type="string",
- *         description="The unique name of the validator",
- *         example="StateAndTimeValidator"
- *     ),
- *     @OA\Property(
- *         property="description",
- *         type="string",
- *         nullable=true,
- *         description="A brief description of the validator",
- *         example="Validates state and checks time for Monday business hours"
- *     ),
- *     @OA\Property(
- *         property="context",
- *         type="string",
- *         nullable=true,
- *         description="The context of the validator",
- *         example="verify-customer-data"
- *     ),
- *     @OA\Property(
- *         property="order_number",
- *         type="integer",
- *         description="The evaluation order of the validator",
- *         example=1
- *     ),
- *     @OA\Property(
- *         property="active_status",
- *         ref="#/components/schemas/ActiveStatus",
- *         description="The active status of the validator, indicating whether it is active or inactive."
- *     ),
- * )
  */
+#[OA\Schema(
+    schema: 'Validator',
+    required: ['validator_id', 'name'],
+    properties: [
+        new OA\Property(
+            property: 'validator_id',
+            type: 'string',
+            format: 'uuid',
+            description: 'The unique ID of the validator',
+            example: '3f39e1b8-2d36-49cf-a567-12345abcde67',
+        ),
+        new OA\Property(
+            property: 'name',
+            type: 'string',
+            description: 'The unique name of the validator',
+            example: 'StateAndTimeValidator',
+        ),
+        new OA\Property(
+            property: 'description',
+            type: 'string',
+            nullable: true,
+            description: 'A brief description of the validator',
+            example: 'Validates state and checks time for Monday business hours',
+        ),
+        new OA\Property(
+            property: 'context',
+            type: 'string',
+            nullable: true,
+            description: 'The context of the validator',
+            example: 'verify-customer-data',
+        ),
+        new OA\Property(
+            property: 'order_number',
+            type: 'integer',
+            description: 'The evaluation order of the validator',
+            example: 1,
+        ),
+        new OA\Property(
+            property: 'active_status',
+            ref: '#/components/schemas/ActiveStatus',
+            description: 'The active status of the validator, indicating whether it is active or inactive.',
+        ),
+    ],
+)]
 class Validator extends Model
 {
 

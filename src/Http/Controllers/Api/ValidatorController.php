@@ -6,6 +6,7 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\Response as HttpCodes;
 use ThreeLeaf\ValidationEngine\Http\Controllers\Controller;
 use ThreeLeaf\ValidationEngine\Http\Requests\ValidatorRequest;
@@ -16,12 +17,11 @@ use ThreeLeaf\ValidationEngine\Services\ValidatorService;
  * Controller for {@link Validator} REST APIs.
  *
  * Handles CRUD operations for the Validator model.
- *
- * @OA\Tag(
- *     name="ValidationEngine/Validators",
- *     description="API endpoints for managing validation validators"
- * )
  */
+#[OA\Tag(
+    name: 'ValidationEngine/Validators',
+    description: 'API endpoints for managing validation validators',
+)]
 class ValidatorController extends Controller
 {
     public function __construct(
@@ -34,18 +34,22 @@ class ValidatorController extends Controller
      * Display a listing of the validators.
      *
      * @return JsonResponse
-     *
-     * @OA\Get(
-     *     path="/api/validators",
-     *     summary="List all validators",
-     *     tags={"ValidationEngine/Validators"},
-     *     @OA\Response(
-     *         response=200,
-     *         description="Success",
-     *         @OA\JsonContent(type="array", @OA\Items(ref="#/components/schemas/Validator"))
-     *     )
-     * )
      */
+    #[OA\Get(
+        path: '/api/validators',
+        summary: 'List all validators',
+        tags: ['ValidationEngine/Validators'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Success',
+                content: new OA\JsonContent(
+                    type: 'array',
+                    items: new OA\Items(ref: '#/components/schemas/Validator'),
+                ),
+            ),
+        ],
+    )]
     public function index(): JsonResponse
     {
         return response()->json(Validator::all());
@@ -57,27 +61,25 @@ class ValidatorController extends Controller
      * @param ValidatorRequest $request
      *
      * @return JsonResponse
-     *
-     * @OA\Post(
-     *     path="/api/validators",
-     *     summary="Create a new validator",
-     *     tags={"ValidationEngine/Validators"},
-     *     @OA\RequestBody(
-     *         required=true,
-     *         description="Validator data",
-     *         @OA\JsonContent(ref="#/components/schemas/ValidatorRequest")
-     *     ),
-     *     @OA\Response(
-     *         response=201,
-     *         description="Validator created",
-     *         @OA\JsonContent(ref="#/components/schemas/Validator")
-     *     ),
-     *     @OA\Response(
-     *         response=400,
-     *         description="Bad request"
-     *     )
-     * )
      */
+    #[OA\Post(
+        path: '/api/validators',
+        summary: 'Create a new validator',
+        tags: ['ValidationEngine/Validators'],
+        requestBody: new OA\RequestBody(
+            required: true,
+            description: 'Validator data',
+            content: new OA\JsonContent(ref: '#/components/schemas/ValidatorRequest'),
+        ),
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'Validator created',
+                content: new OA\JsonContent(ref: '#/components/schemas/Validator'),
+            ),
+            new OA\Response(response: 400, description: 'Bad request'),
+        ],
+    )]
     public function store(ValidatorRequest $request): JsonResponse
     {
         $validator = Validator::create($request->validated());
@@ -91,25 +93,28 @@ class ValidatorController extends Controller
      * @param Validator $validator
      *
      * @return JsonResponse
-     *
-     * @OA\Get(
-     *     path="/api/validators/{validator_id}",
-     *     summary="Get a validator by ID",
-     *     tags={"ValidationEngine/Validators"},
-     *     @OA\Parameter(
-     *         name="validator_id",
-     *         in="path",
-     *         required=true,
-     *         description="The validator ID",
-     *         @OA\Schema(type="string")
-     *     ),
-     *     @OA\Response(
-     *         response=200,
-     *         description="Success",
-     *         @OA\JsonContent(ref="#/components/schemas/Validator")
-     *     )
-     * )
      */
+    #[OA\Get(
+        path: '/api/validators/{validator_id}',
+        summary: 'Get a validator by ID',
+        tags: ['ValidationEngine/Validators'],
+        parameters: [
+            new OA\Parameter(
+                name: 'validator_id',
+                in: 'path',
+                required: true,
+                description: 'The validator ID',
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Success',
+                content: new OA\JsonContent(ref: '#/components/schemas/Validator'),
+            ),
+        ],
+    )]
     public function show(Validator $validator): JsonResponse
     {
         return response()->json($validator);
@@ -122,34 +127,62 @@ class ValidatorController extends Controller
      * @param Validator        $validator
      *
      * @return JsonResponse
-     *
-     * @OA\Put(
-     *     path="/api/validators/{validator_id}",
-     *     summary="Update an existing validator",
-     *     tags={"ValidationEngine/Validators"},
-     *     @OA\Parameter(
-     *         name="validator_id",
-     *         in="path",
-     *         required=true,
-     *         description="The validator ID",
-     *         @OA\Schema(type="string")
-     *     ),
-     *     @OA\RequestBody(
-     *         required=true,
-     *         description="Validator data",
-     *         @OA\JsonContent(ref="#/components/schemas/ValidatorRequest")
-     *     ),
-     *     @OA\Response(
-     *         response=200,
-     *         description="Success",
-     *         @OA\JsonContent(ref="#/components/schemas/Validator")
-     *     ),
-     *     @OA\Response(
-     *         response=404,
-     *         description="Not found"
-     *     )
-     * )
      */
+    #[OA\Put(
+        path: '/api/validators/{validator_id}',
+        summary: 'Update an existing validator',
+        tags: ['ValidationEngine/Validators'],
+        parameters: [
+            new OA\Parameter(
+                name: 'validator_id',
+                in: 'path',
+                required: true,
+                description: 'The validator ID',
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        requestBody: new OA\RequestBody(
+            required: true,
+            description: 'Validator data',
+            content: new OA\JsonContent(ref: '#/components/schemas/ValidatorRequest'),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Success',
+                content: new OA\JsonContent(ref: '#/components/schemas/Validator'),
+            ),
+            new OA\Response(response: 404, description: 'Not found'),
+        ],
+    )]
+    #[OA\Patch(
+        path: '/api/validators/{validator_id}',
+        summary: 'Update an existing validator',
+        description: 'Same as PUT: the request body must contain every required field.',
+        tags: ['ValidationEngine/Validators'],
+        parameters: [
+            new OA\Parameter(
+                name: 'validator_id',
+                in: 'path',
+                required: true,
+                description: 'The validator ID',
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        requestBody: new OA\RequestBody(
+            required: true,
+            description: 'Validator data',
+            content: new OA\JsonContent(ref: '#/components/schemas/ValidatorRequest'),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Success',
+                content: new OA\JsonContent(ref: '#/components/schemas/Validator'),
+            ),
+            new OA\Response(response: 404, description: 'Not found'),
+        ],
+    )]
     public function update(ValidatorRequest $request, Validator $validator): JsonResponse
     {
         $validator->update($request->validated());
@@ -163,28 +196,25 @@ class ValidatorController extends Controller
      * @param Validator $validator
      *
      * @return JsonResponse
-     *
-     * @OA\Delete(
-     *     path="/api/validators/{validator_id}",
-     *     summary="Delete a validator",
-     *     tags={"ValidationEngine/Validators"},
-     *     @OA\Parameter(
-     *         name="validator_id",
-     *         in="path",
-     *         required=true,
-     *         description="The validator ID",
-     *         @OA\Schema(type="string")
-     *     ),
-     *     @OA\Response(
-     *         response=204,
-     *         description="Success"
-     *     ),
-     *     @OA\Response(
-     *         response=404,
-     *         description="Not found"
-     *     )
-     * )
      */
+    #[OA\Delete(
+        path: '/api/validators/{validator_id}',
+        summary: 'Delete a validator',
+        tags: ['ValidationEngine/Validators'],
+        parameters: [
+            new OA\Parameter(
+                name: 'validator_id',
+                in: 'path',
+                required: true,
+                description: 'The validator ID',
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        responses: [
+            new OA\Response(response: 204, description: 'Success'),
+            new OA\Response(response: 404, description: 'Not found'),
+        ],
+    )]
     public function destroy(Validator $validator): JsonResponse
     {
         $validator->delete();
@@ -195,48 +225,48 @@ class ValidatorController extends Controller
     /**
      * Validate data against a specific validator.
      *
-     * @OA\Post(
-     *     path="/api/validators/validate",
-     *     summary="Validate data against a specific validator",
-     *     description="Runs validation rules associated with the given validator against the input data.",
-     *     tags={"Validator"},
-     *     @OA\Parameter(
-     *         name="validator_id",
-     *         in="query",
-     *         description="Validator ID or name",
-     *         required=true,
-     *         @OA\Schema(type="string")
-     *     ),
-     *     @OA\RequestBody(
-     *         required=true,
-     *         @OA\JsonContent(
-     *             type="object",
-     *             example={"key": "value"},
-     *             description="Data to be validated."
-     *         )
-     *     ),
-     *     @OA\Response(
-     *         response=200,
-     *         description="Validation successful",
-     *         @OA\JsonContent(
-     *             type="object",
-     *             example={"success": true}
-     *         )
-     *     ),
-     *     @OA\Response(
-     *         response=422,
-     *         description="Validation failed",
-     *         @OA\JsonContent(
-     *             type="object",
-     *             example={"success": false, "errors": {"field": {"Validation error"}}}
-     *         )
-     *     )
-     * )
-     *
      * @param Request $request
      *
      * @return JsonResponse
      */
+    #[OA\Post(
+        path: '/api/validators/validate',
+        summary: 'Validate data against a specific validator',
+        description: 'Runs validation rules associated with the given validator against the input data.',
+        tags: ['ValidationEngine/Validators'],
+        parameters: [
+            new OA\Parameter(
+                name: 'validator_id',
+                in: 'query',
+                description: 'Validator ID or name',
+                required: true,
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                type: 'object',
+                example: ['key' => 'value'],
+                description: 'Data to be validated.',
+            ),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Validation successful',
+                content: new OA\JsonContent(type: 'object', example: ['success' => true]),
+            ),
+            new OA\Response(
+                response: 422,
+                description: 'Validation failed',
+                content: new OA\JsonContent(
+                    type: 'object',
+                    example: ['success' => false, 'errors' => ['field' => ['Validation error']]],
+                ),
+            ),
+        ],
+    )]
     public function doValidation(Request $request): JsonResponse
     {
         $validator_id = $request->input('validator_id');

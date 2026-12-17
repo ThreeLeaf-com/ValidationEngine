@@ -2,27 +2,28 @@
 
 namespace ThreeLeaf\ValidationEngine\Enums;
 
+use OpenApi\Attributes as OA;
+
 /**
  * Enum for representing days of the week.
- *
- * @OA\Schema(
- *     schema="DayOfWeek",
- *     type="string",
- *     enum={
- *         "Monday",
- *         "Tuesday",
- *         "Wednesday",
- *         "Thursday",
- *         "Friday",
- *         "Saturday",
- *         "Sunday",
- *         "Weekend",
- *         "Weekday",
- *         "All"
- *     },
- *     description="Represents the day of the week or a group of days"
- * )
  */
+#[OA\Schema(
+    schema: 'DayOfWeek',
+    type: 'string',
+    enum: [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday',
+        'Weekend',
+        'Weekday',
+        'All',
+    ],
+    description: 'Represents the day of the week or a group of days',
+)]
 enum DayOfWeek: string
 {
     case MONDAY = 'Monday';

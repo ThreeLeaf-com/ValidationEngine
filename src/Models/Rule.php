@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use OpenApi\Attributes as OA;
 use ThreeLeaf\ValidationEngine\Casts\ClassCast;
 use ThreeLeaf\ValidationEngine\Constants\ValidatorEngineConstants;
 use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
@@ -23,37 +24,41 @@ use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
  * @method static static create(array $attributes = []) Create a new model instance.
  * @method static static find(mixed $id) Find a model by its primary key.
  * @method static static query() Begin querying the model.
- *
- * @OA\Schema(
- *     schema="Rule",
- *     required={"rule_id", "attribute", "rule_type", "parameters"},
- *     @OA\Property(
- *         property="rule_id",
- *         type="string",
- *         format="uuid",
- *         description="The UUID primary key of the rule",
- *         example="123e4567-e89b-12d3-a456-426614174000"
- *     ),
- *     @OA\Property(
- *         property="attribute",
- *         type="string",
- *         description="The attribute being validated, e.g., 'state' or 'date_time'",
- *         example="state"
- *     ),
- *     @OA\Property(
- *         property="rule_type",
- *         type="string",
- *         description="The fully qualified class name of the rule, which must extend ValidationEngineRule",
- *         example="EnumRule"
- *     ),
- *     @OA\Property(
- *         property="parameters",
- *         type="object",
- *         description="JSON-encoded parameters specific to the rule type",
- *         example={"enum_class": "\\ThreeLeaf\\ValidationEngine\\Enums\\DayOfWeek", "allowed_values": {"Monday", "Wednesday", "Friday"}}
- *     )
- * )
  */
+#[OA\Schema(
+    schema: 'Rule',
+    required: ['rule_id', 'attribute', 'rule_type', 'parameters'],
+    properties: [
+        new OA\Property(
+            property: 'rule_id',
+            type: 'string',
+            format: 'uuid',
+            description: 'The UUID primary key of the rule',
+            example: '123e4567-e89b-12d3-a456-426614174000',
+        ),
+        new OA\Property(
+            property: 'attribute',
+            type: 'string',
+            description: 'The attribute being validated, e.g., \'state\' or \'date_time\'',
+            example: 'state',
+        ),
+        new OA\Property(
+            property: 'rule_type',
+            type: 'string',
+            description: 'The fully qualified class name of the rule, which must extend ValidationEngineRule',
+            example: 'EnumRule',
+        ),
+        new OA\Property(
+            property: 'parameters',
+            type: 'object',
+            description: 'JSON-encoded parameters specific to the rule type',
+            example: [
+                'enum_class' => '\\ThreeLeaf\\ValidationEngine\\Enums\\DayOfWeek',
+                'allowed_values' => ['Monday', 'Wednesday', 'Friday'],
+            ],
+        ),
+    ],
+)]
 class Rule extends Model
 {
     use HasUuids;
