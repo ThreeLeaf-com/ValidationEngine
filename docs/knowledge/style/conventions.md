@@ -1,10 +1,10 @@
 ---
 type: Style Guide
 title: Style Conventions
-description: Comment style, PHPDoc requirements, migration column comments, and embedded OpenAPI annotation rules as practiced in this package.
+description: Comment style, PHPDoc requirements, migration column comments, and embedded OpenAPI attribute rules as practiced in this package.
 resource: .cursorrules
 tags: [style, phpdoc, openapi, conventions, documentation]
-timestamp: 2026-09-28T00:00:00Z
+timestamp: 2026-12-17T21:30:00Z
 ---
 
 # Schema
@@ -56,21 +56,32 @@ $table->timestamp(Model::UPDATED_AT)->useCurrent()->useCurrentOnUpdate()->commen
 
 `up()` and `down()` each get a single-line docblock.
 
-## OpenAPI annotations
+## OpenAPI attributes
 
-The API specification is not a separate file. It lives in `@OA\` annotations
-inside model and controller docblocks, and is extracted by
+The API specification is not a separate file. It lives in `#[OA\...]` PHP
+attributes on the models, enums, form requests, and controllers, imported as
+`use OpenApi\Attributes as OA;`, and is extracted by
 `util/generate-open-api.php`.
 
-- Models declare `@OA\Schema` with a `schema` name matching the class name.
+- Models declare `#[OA\Schema]` with a `schema` name matching the class name.
 - Every property declares `type`, `description`, and an `example`.
-- UUID properties add `format="uuid"`.
-- A property that refers to another schema uses `ref="#/components/schemas/..."`
-  rather than repeating the definition.
-- `required={...}` lists the non-nullable fields.
+- UUID properties add `format: 'uuid'`.
+- A property that refers to another schema uses
+  `ref: '#/components/schemas/...'` rather than repeating the definition.
+- `required: [...]` lists the non-nullable fields.
+- Every route in `routes/api.php` has an operation attribute on its controller
+  method. `tests/Feature/OpenApi/OpenApiRoutesTest.php` compares the two.
 
-An annotation syntax error breaks the Composer `post-install-cmd` hook, because
-that hook runs the generator. Keep annotations valid.
+Do not write the docblock `@OA\` form. swagger-php reads it only when
+`doctrine/annotations` is installed. That package is abandoned and is not a
+dependency here, so a docblock annotation is silently ignored.
+
+`zircote/swagger-php` is a development dependency only. PHP loads an attribute
+class only when code instantiates the attribute through reflection, so the
+attributes need no package at runtime.
+
+An invalid attribute breaks the Composer `post-install-cmd` hook, because that
+hook runs the generator. Keep attributes valid.
 
 ## Naming
 
@@ -144,6 +155,6 @@ A model property block, as written in `src/Models/ValidatorRule.php`:
 - Verified 2026-09-04 against git HEAD — block-comment style in `tests/Feature/TestCase.php` and `src/Services/RuleService.php`
 - Verified 2026-09-04 against git HEAD — `@property`, `@property-read`, `@mixin`, and `@method static` usage in `src/Models/`
 - Verified 2026-09-04 against git HEAD — table and column comments in `database/migrations/2024_10_10_000000_create_validation_engine_tables.php`
-- Verified 2026-09-04 against git HEAD — `@OA\Schema` blocks in `src/Models/Rule.php` and `src/Models/ValidatorRule.php`
+- Verified 2026-12-17 against git HEAD — `#[OA\Schema]` attributes in `src/Models/Rule.php` and `src/Models/ValidatorRule.php`
 - Verified 2026-09-04 against git HEAD — `composer.json` `post-install-cmd` runs `util/generate-open-api.php`
 - `.cursorrules`

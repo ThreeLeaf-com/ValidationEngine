@@ -89,12 +89,13 @@ php util/generate-open-api.php
 of `README.md` named a `util/generate-swagger.php` that never existed; that
 reference has been corrected.
 
-This generator currently emits `Required @OA\Info() not found` and
-`Required @OA\PathItem() not found`, and reports zero paths found. The warnings
-are pre-existing on `main` and do not fail the build. swagger-php reads
-docblock `@OA\` annotations only when `doctrine/annotations` is installed, and
-it is not, so the generator reads no annotations from `src/` and writes only
-`{"openapi": "3.0.0"}`. Fixing that is separate work.
+The generator writes `target/api-docs.json` (git-ignored) and prints the number
+of paths it found. It reads the `#[OA\...]` PHP attributes in `src/`.
+
+It exits with code 1, and writes no document, when the result has no paths or no
+`Info` block. An empty document therefore fails `composer install` and the test
+suite. `tests/Feature/OpenApi/OpenApiRoutesTest.php` also checks that the
+document has an operation for every route in `routes/api.php`.
 
 ## Refresh the coverage badge
 
