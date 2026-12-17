@@ -4,20 +4,32 @@ namespace ThreeLeaf\ValidationEngine\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use OpenApi\Attributes as OA;
 use ThreeLeaf\ValidationEngine\Models\Validator;
 
 /**
  * Validates a {@link Validator} request.
  *
- * @OA\Schema(
- *     schema="ValidatorRequest",
- *     required={"name"},
- *     @OA\Property(property="name", type="string", example="My Validator", description="The name of the validator"),
- *     @OA\Property(property="description", type="string", example="A description of the validator", description="A brief description of the validator")
- * )
- *
  * @mixin Validator
  */
+#[OA\Schema(
+    schema: 'ValidatorRequest',
+    required: ['name'],
+    properties: [
+        new OA\Property(
+            property: 'name',
+            type: 'string',
+            example: 'My Validator',
+            description: 'The name of the validator',
+        ),
+        new OA\Property(
+            property: 'description',
+            type: 'string',
+            example: 'A description of the validator',
+            description: 'A brief description of the validator',
+        ),
+    ],
+)]
 class ValidatorRequest extends FormRequest
 {
     /**

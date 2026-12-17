@@ -50,5 +50,5 @@ See [features/index.md](features/index.md).
 
 # Style
 
-- [Style Conventions](style/conventions.md) - Comment style, PHPDoc, and OpenAPI annotation rules
+- [Style Conventions](style/conventions.md) - Comment style, PHPDoc, and OpenAPI attribute rules
 - [Project Glossary](style/glossary.md) - Shared terms used across this bundle
