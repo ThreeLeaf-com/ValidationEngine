@@ -20,8 +20,9 @@ trait HasCompositeKey
     /**
      * Retrieve composite key names defined in the model.
      *
-     * This method provides access to the composite key fields, which should be defined
-     * as an array in the `$primaryKey` property of the model using this trait.
+     * The model that uses this trait must declare the key columns as an array in a
+     * `$primaryKeys` (plural) property. Do not put the array in Eloquent's own
+     * `$primaryKey` (singular) property, which holds one column name as a string.
      *
      * @return array The list of attribute names that constitute the composite primary key.
      */
