@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Orchestra\Testbench\TestCase as OrchestraTestCase;
 use ThreeLeaf\ValidationEngine\Providers\ValidationServiceProvider;
 
@@ -18,22 +17,10 @@ abstract class TestCase extends OrchestraTestCase
     {
         parent::setUp();
 
-        $this->setUpRoutes();
-
         if (DB::connection()->getDriverName() === 'sqlite') {
             /* Enable foreign key constraints for SQLite */
             DB::statement('PRAGMA foreign_keys=ON;');
         }
-    }
-
-    /**
-     * Define the routes required for testing.
-     */
-    protected function setUpRoutes(): void
-    {
-        Route::middleware('api')
-            ->prefix('api')
-            ->group(__DIR__ . '/../../routes/api.php');
     }
 
     /**
@@ -65,6 +52,23 @@ abstract class TestCase extends OrchestraTestCase
             'driver' => 'sqlite',
             'database' => ':memory:',
             'prefix' => '',
+        ]);
+
+        $this->setUpRoutes($app);
+    }
+
+    /**
+     * Turn on the API with middleware that allows every request. RouteProtectionTest covers the protection.
+     *
+     * @param Application $app
+     *
+     * @return void
+     */
+    protected function setUpRoutes($app): void
+    {
+        $app['config']->set('validation-engine.routes', [
+            'enabled' => true,
+            'middleware' => ['api', AllowEveryRequest::class],
         ]);
     }
 }

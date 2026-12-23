@@ -104,6 +104,25 @@ if ($validator->passes()) {
 }
 ```
 
+### HTTP API
+
+The package contains a CRUD API for rules and validators. It is **off** by default, because it can change and delete your validation rules. To use it, publish the configuration, turn the routes on and name the middleware that protects them:
+
+```bash
+php artisan vendor:publish --tag=validation-engine-config
+```
+
+```php
+/* config/validation-engine.php */
+'routes' => [
+    'enabled' => true,
+    'prefix' => 'api',
+    'middleware' => ['api', 'auth:sanctum', 'can:manage-validation'],
+],
+```
+
+The application does not start when the routes are on without protection. See [Route Protection](docs/knowledge/security/route-protection.md).
+
 ## Contributing
 
 Contributions are welcome! Please submit a pull request or open an issue to discuss your ideas.

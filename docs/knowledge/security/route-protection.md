@@ -1,90 +1,106 @@
 ---
 type: Security Control
-title: Route Protection Is the Host Application's Duty
-description: The service provider registers no routes and no middleware, so authentication and authorization for the CRUD API must come from the host application.
-resource: routes/api.php
+title: Route Protection
+description: The API routes are off by default. The host application turns them on and names the middleware that protects them, and the route file refuses a group without protection.
+resource: src/Http/RouteProtection.php
 tags: [security, authorization, middleware, api]
-timestamp: 2026-09-04T00:00:00Z
+timestamp: 2026-12-23T18:00:00Z
 ---
 
 # Schema
 
-`ValidationServiceProvider::boot()` calls `loadMigrationsFrom()` and nothing
-else. It does not call `loadRoutesFrom()`.
+The API gives full create, read, update and delete access to all three tables. Validation
+logic is data in this package, so write access changes how the host application validates,
+without a deployment. Write access to `v_rules` also selects which class the engine
+instantiates: see [Rule Class Instantiation](/security/rule-class-instantiation.md).
+Treat the routes as an administrative surface.
 
-The consequence: `routes/api.php` is inert until the host application includes
-it, and the host chooses the prefix and the middleware stack when it does so.
+## The posture
 
-## The exposure
+1. **Off by default.** `ValidationServiceProvider` registers no routes until
+   `validation-engine.routes.enabled` is true.
+2. **The host application chooses the protection.** `validation-engine.routes.middleware`
+   applies to every route. The package does not know the users of the application, so it
+   does not choose for them.
+3. **No protection, no routes.** `RouteProtection::assertProtected()` throws
+   `LogicException` when the route group has no middleware, or only middleware that does
+   not check who sends the request: `api`, `web`, `guest`, `throttle`, `auth.session` and
+   Laravel's session, cookie, cache and binding middleware.
 
-The route file declares full CRUD over all three tables with **no** middleware
-of its own. If a host registers it without an auth middleware, any caller can:
+| Key                 | Default | Meaning                              |
+| ------------------- | ------- | ------------------------------------ |
+| `routes.enabled`    | `false` | Register the routes                  |
+| `routes.prefix`     | `api`   | The URI prefix                       |
+| `routes.middleware` | `[]`    | Required when the routes are enabled |
 
-- create a `Rule` with an arbitrary `rule_type` and `parameters`
-- change the `order_number` or `active_status` of any join row
-- delete any validator, which cascades and removes its join rows
-- call `POST /validators/validate` for any validator
+## Why the application stops
 
-Because validation logic lives in data, write access to these tables is
-equivalent to changing the host application's validation behavior without a
-deployment. Treat these routes as an administrative surface. Write access to
-`v_rules` in particular selects which class the engine instantiates — see
-[Rule Class Instantiation](/security/rule-class-instantiation.md). The routes
-themselves are catalogued in [the API reference](/api/index.md).
+The alternative was to leave the routes out and write a log entry. That hides the
+mistake: the API gives `404` and nobody knows why. An exception shows the reason at once,
+in development or in the deployment. `config:cache` starts the application before it
+writes the file, so a configuration without protection cannot be cached.
 
-## Required control
+When the routes are cached, Laravel does not load the route file, and the check does not
+run. The cached routes keep the middleware that they had: run `route:cache` after a
+change of the setting.
 
-The host application must register the routes behind authentication and an
-authorization policy. For example:
+No environment variable turns the routes on. The switch and the protection are in one
+file, so that a change of the environment cannot stop a production application. An
+application can add `env()` to its published file.
 
-```php
-Route::middleware(['api', 'auth:sanctum', 'can:manage-validation'])
-    ->prefix('api')
-    ->group(base_path('vendor/threeleaf/validation-engine/routes/api.php'));
-```
+## What the check does not do
 
-The `manage-validation` ability above is illustrative. Define it with
-`Gate::define()` or a policy in your own application; until you do, `can:` denies
-every request.
+The check finds missing protection, not wrong protection. `['auth']` passes, and every
+user who can sign in can then change the rules. Use an ability or a role as well.
 
-The package's controllers extend a base `Controller` that uses Laravel's
-`AuthorizesRequests` trait. Subclassing them does **not** protect the shipped
-routes: `routes/api.php` hard-binds to the concrete `RuleController`,
-`ValidatorController`, and `ValidatorRuleController` classes, so a subclass that
-calls `$this->authorize(...)` is never reached unless the host also writes its
-own route file pointing at that subclass. Middleware is what protects the routes
-as shipped.
+The check reads the names in the route group, without the names that
+`withoutMiddleware()` removes. Use the same name in both places: the check does not
+compare an alias such as `auth` with its class. It does not look inside a group: `api` and `web` do not
+count, and a group of the application counts. It does not know about global middleware. An application that puts its
+authentication there must also name it in the route group.
 
-No controller in this package calls `authorize()` itself, and all three form
-requests — `RuleRequest`, `ValidatorRequest`, and `ValidatorRuleRequest` —
-hardcode `authorize(): bool { return true; }`. Laravel's per-request
-authorization hook is therefore disabled as well. Authentication and
-authorization must both come from host-applied middleware.
+Put your own middleware before `api` in the list. Laravel sorts `auth` and `can`, but
+not a class that it does not know. After `api`, such a class runs when the `{rule}` is
+already resolved, so a refused caller can see from `403` or `404` whether an ID exists.
 
-## Read paths are equally open
+## Applications that include the route file
 
-`index` on all three controllers returns `->all()` with no filter and no
-pagination. A single `GET` returns the whole table.
+An application can include `routes/api.php` in its own route group, as the guide for
+version 2.x said. The check is in the route file, so it covers this too. The setting
+`routes.enabled` has no effect on the include.
+
+## Form requests do not authorize
+
+The form requests have no `authorize()` method, so Laravel allows the request. Ten of the
+16 endpoints, `DELETE` included, have no form request. A check in the form requests would
+protect only some of the API, so the route middleware does it for all.
+
+Subclassing the controllers does not protect the routes: `routes/api.php` uses the
+controller classes of the package.
+
+## Read access
+
+`index` on all three controllers returns the whole table, with no filter and no pages.
 
 # Examples
 
-The test suite registers the routes with the `api` middleware group only:
-
 ```php
-Route::middleware('api')
-    ->prefix('api')
-    ->group(__DIR__ . '/../../routes/api.php');
+// config/validation-engine.php
+'routes' => [
+    'enabled' => true,
+    'prefix' => 'api',
+    'middleware' => ['api', 'auth:sanctum', 'can:manage-validation'],
+],
 ```
 
-That is correct for tests and is **not** a template for production.
+`manage-validation` is an example. Define it with `Gate::define()` or a policy in the host
+application; until then, `can:` denies every request. A guest gets `401`, a user without
+the ability gets `403`.
 
 # Citations
 
-- Verified 2026-09-04 against git HEAD — `src/Providers/ValidationServiceProvider.php` `boot()` calls only `loadMigrationsFrom`
-- Verified 2026-09-04 against git HEAD — `routes/api.php` declares no middleware
-- Verified 2026-09-04 against git HEAD — no controller in `src/Http/Controllers/` calls `authorize()`
-- Verified 2026-09-04 against git HEAD — `RuleRequest`, `ValidatorRequest`, and `ValidatorRuleRequest` each hardcode `authorize(): bool { return true; }`
-- Verified 2026-09-04 against git HEAD — `routes/api.php` binds the concrete controller classes, so a subclass is unreachable without a replacement route file
-- Verified 2026-09-04 against git HEAD — no `Gate::define('manage-validation', ...)` or policy exists in this package
-- Verified 2026-09-04 against git HEAD — `index` methods return `Model::all()` unfiltered
-- `tests/Feature/TestCase.php` (`setUpRoutes`)
+- Verified 2026-12-23 against git HEAD — `src/Providers/ValidationServiceProvider.php` registers routes only when enabled
+- Verified 2026-12-23 against git HEAD — `routes/api.php` calls `RouteProtection::assertProtected()` before it declares a route
+- Verified 2026-12-23 against git HEAD — `config/validation-engine.php` defaults
+- Verified 2026-12-23 against git HEAD — `tests/Feature/Http/RouteProtectionTest.php` tests every endpoint as a guest, without the ability and with it
+- Verified 2026-12-23 in a Laravel 13 application — `config:cache` fails, and writes no file, when the routes are enabled without protection

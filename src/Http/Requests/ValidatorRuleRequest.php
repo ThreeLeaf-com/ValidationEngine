@@ -13,6 +13,8 @@ use ThreeLeaf\ValidationEngine\Models\ValidatorRule;
 /**
  * Validates a {@link ValidatorRule} request.
  *
+ * This class does not authorize the request: the middleware of the route group does so for every endpoint.
+ *
  * @mixin ValidatorRule
  */
 #[OA\Schema(
@@ -49,16 +51,6 @@ use ThreeLeaf\ValidationEngine\Models\ValidatorRule;
 )]
 class ValidatorRuleRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
      * Get the validation rules that apply to the request.
      *

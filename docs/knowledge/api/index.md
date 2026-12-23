@@ -2,15 +2,13 @@
 
 All routes are declared in [`routes/api.php`](../../../routes/api.php).
 
-**The package does not register this file.** `ValidationServiceProvider` loads
-migrations only. The host application must include the route file itself, and
-chooses the prefix and middleware when it does so. The test base class registers
-the routes under the `api` middleware group with an `api` prefix, which is the
-arrangement the endpoint concepts below assume.
+**The routes are off by default.** The host application turns them on in
+`config/validation-engine.php`, and names the prefix and the middleware there. The
+endpoint concepts below assume the default prefix, `api`.
 
-Because the host chooses the middleware, the package ships no authentication and
-no authorization. See
-[Route Protection Is the Host Application's Duty](/security/route-protection.md).
+The package contains no authentication and no authorization, and it refuses to
+register the routes without middleware for it. The middleware can answer every
+endpoint with `401` or `403`. See [Route Protection](/security/route-protection.md).
 
 | Group                                           | Routes                                      |
 | ----------------------------------------------- | ------------------------------------------- |

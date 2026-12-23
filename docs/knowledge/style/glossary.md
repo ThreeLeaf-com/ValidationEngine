@@ -59,8 +59,8 @@ read by the validation path.
 `v_`, defined once as `ValidatorEngineConstants::TABLE_PREFIX`.
 
 **Host application**
-The Laravel application that installs this package. It owns routing,
-middleware, and authorization — see
+The Laravel application that installs this package. It turns the API routes on, and
+owns their middleware and authorization — see
 [Route Protection](/security/route-protection.md).
 
 # Citations

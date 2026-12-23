@@ -2,13 +2,19 @@
 
 namespace ThreeLeaf\ValidationEngine\Providers;
 
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use ThreeLeaf\ValidationEngine\Http\RouteProtection;
 
 class ValidationServiceProvider extends ServiceProvider
 {
+    /** @var string The path of the package configuration. */
+    private const CONFIG_PATH = __DIR__ . '/../../config/validation-engine.php';
+
+    /** Merge the default configuration. */
     public function register(): void
     {
-        /* Register bindings in the container if necessary. */
+        $this->mergeConfigFrom(self::CONFIG_PATH, 'validation-engine');
     }
 
     /**
@@ -22,5 +28,29 @@ class ValidationServiceProvider extends ServiceProvider
     {
         /* Include the required database migration scripts */
         $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations');
+
+        $this->publishes([self::CONFIG_PATH => config_path('validation-engine.php')], 'validation-engine-config');
+
+        $this->registerRoutes();
+    }
+
+    /**
+     * Register the API routes when the host application turns them on.
+     *
+     * The route file refuses a group without protection. See {@link RouteProtection}.
+     *
+     * @return void
+     */
+    private function registerRoutes(): void
+    {
+        /* A value that is not clearly true, for example a misspelled word, leaves the routes off. */
+        if (!filter_var(config('validation-engine.routes.enabled'), FILTER_VALIDATE_BOOL)) {
+            return;
+        }
+
+        /* The defaults are repeated, because an application can replace the routes array and leave keys out. */
+        Route::prefix(config('validation-engine.routes.prefix') ?? 'api')
+            ->middleware(config('validation-engine.routes.middleware') ?? [])
+            ->group(fn() => $this->loadRoutesFrom(__DIR__ . '/../../routes/api.php'));
     }
 }

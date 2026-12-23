@@ -20,7 +20,7 @@ use Throwable;
  */
 #[OA\Tag(
     name: 'ValidationEngine/Validators',
-    description: 'API endpoints for managing validation validators',
+    description: 'API endpoints for managing validation validators. Off by default. The application that turns the API on names its middleware, which can answer every request with 401 or 403.',
 )]
 class ValidatorController extends Controller
 {

@@ -34,17 +34,15 @@ Feature tests extend `Tests\Feature\TestCase`, which extends
 ## Test environment
 
 `TestCase::getEnvironmentSetUp()` sets the default connection to `testing` and
-defines it as SQLite `:memory:`.
+defines it as SQLite `:memory:`. It also turns on the API routes, which are off by
+default, with the test middleware `AllowEveryRequest`.
+`tests/Feature/Http/RouteProtectionTest.php` leaves that configuration out: it tests the
+defaults, and every endpoint as a guest, without the ability and with it.
 
-`TestCase::setUp()` then does two things that matter:
-
-1. `setUpRoutes()` registers `routes/api.php` under the `api` middleware group
-   with an `api` prefix. The package does not register routes, so without this
-   step no controller test could reach an endpoint.
-2. When the driver is SQLite, it runs `PRAGMA foreign_keys=ON`. SQLite ignores
-   foreign keys by default, so the cascade behavior of
-   [`v_validator_rules`](/data/models/validator-rules-table.md) would go untested
-   without this line.
+When the driver is SQLite, `TestCase::setUp()` runs `PRAGMA foreign_keys=ON`. SQLite
+ignores foreign keys by default, so the cascade behavior of
+[`v_validator_rules`](/data/models/validator-rules-table.md) would go untested
+without this line.
 
 `getPackageProviders()` returns `ValidationServiceProvider`, which loads the
 migrations.
@@ -97,7 +95,7 @@ There is no continuous integration workflow. The whole suite runs locally with
 # Citations
 
 - Verified 2026-09-04 against git HEAD — `phpunit.xml` suites, source include, and both coverage reports
-- Verified 2026-09-04 against git HEAD — `tests/Feature/TestCase.php` registers routes and enables SQLite foreign keys
+- Verified 2026-12-23 against git HEAD — `tests/Feature/TestCase.php` turns on the routes and enables SQLite foreign keys
 - Verified 2026-12-23 against git HEAD — `composer.json` requires phpunit ^11.0 and testbench ^11.0, and lists no Pest or Dusk dependency
 - Verified 2026-11-07 against git HEAD — no `.github/workflows/` directory exists
 - `tests/Feature/Models/ReadmeTest.php`
