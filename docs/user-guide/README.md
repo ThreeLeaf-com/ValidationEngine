@@ -81,6 +81,8 @@ ValidatorRule::create([
 
 The keys inside `parameters` must match the rule class constructor's parameter
 names. `EnumRule` takes `$enumClass` and `$allowedValues`, so those are the keys.
+Pass an array: do not use `json_encode()`. Leave `parameters` out when the rule
+class has a default for every argument.
 
 ## Run a validator
 
@@ -100,16 +102,16 @@ the name. Set a validator's `active_status` to `Inactive` to switch it off.
 
 ## Available rule types
 
-| Class            | Checks that a value…                                       |
-| ---------------- | ---------------------------------------------------------- |
-| `EnumRule`       | is a case of a given enum, optionally one of an allow list |
-| `OneOfRule`      | is in an allowed list                                      |
-| `NoneOfRule`     | is not in a disallowed list                                |
-| `DayOfWeekRule`  | falls on a given day of the week                           |
-| `DaysOfWeekRule` | falls on one of several days                               |
-| `TimeOfDayRule`  | falls in a time range                                      |
-| `TimesOfDayRule` | falls in one of several time ranges                        |
-| `DayTimeRule`    | falls on a given day **and** in a time range               |
+| Class            | Checks that a value…                         |
+| ---------------- | -------------------------------------------- |
+| `EnumRule`       | is one of the allowed cases of a given enum  |
+| `OneOfRule`      | is in an allowed list                        |
+| `NoneOfRule`     | is not in a disallowed list                  |
+| `DayOfWeekRule`  | falls on a given day of the week             |
+| `DaysOfWeekRule` | falls on one of several days                 |
+| `TimeOfDayRule`  | falls in a time range                        |
+| `TimesOfDayRule` | falls in one of several time ranges          |
+| `DayTimeRule`    | falls on a given day **and** in a time range |
 
 Constructor parameters for each are listed in
 [Rule Types](../knowledge/features/rule-types.md).
@@ -159,7 +161,9 @@ You can then store `PostalCodeRule::class` in a rule row with
 `{"country": "US"}` as its parameters.
 
 Keep rule constructors free of I/O. They are built from stored data, so a
-constructor with side effects runs whenever the rule is loaded.
+constructor with side effects runs whenever the rule is loaded. The HTTP API also
+runs the constructor once to check a request. Throw `InvalidArgumentException`
+for a bad argument: the API returns its message with status `422`.
 
 ## Optional HTTP API
 

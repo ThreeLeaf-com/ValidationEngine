@@ -3,6 +3,8 @@
 namespace ThreeLeaf\ValidationEngine\Rules;
 
 use ArrayAccess;
+use BackedEnum;
+use Carbon\Carbon;
 use Closure;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Support\Jsonable;
@@ -11,6 +13,8 @@ use InvalidArgumentException;
 use JsonSerializable;
 use ReflectionClass;
 use ReflectionException;
+use ReflectionNamedType;
+use Throwable;
 
 /**
  * Abstract class providing base functionality for validation rules.
@@ -39,7 +43,8 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
      * Create a new instance of the class using an array of attributes.
      *
      * This method uses reflection to dynamically construct the class instance and set its properties.
-     * The constructor arguments should match the provided attributes.
+     * The constructor arguments should match the provided attributes. The value of an enum case is converted to the
+     * case, see {@link self::castAttributes()}.
      *
      * @param array $attributes The attributes to set for the rule.
      *
@@ -50,6 +55,7 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
     public static function make(array $attributes): static
     {
         $class = static::class;
+        $attributes = static::castAttributes($attributes);
 
         try {
             $reflection = new ReflectionClass($class);
@@ -79,6 +85,57 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
         } catch (ReflectionException $e) {
             throw new InvalidArgumentException("Unable to create instance of $class: " . $e->getMessage());
         }
+    }
+
+    /**
+     * Convert each value to an enum case where the constructor needs a backed enum.
+     *
+     * Attributes that come from JSON contain the value of a case, for example <code>'Monday'</code>, because JSON has
+     * no enums.
+     *
+     * @param array $attributes The attributes, by constructor parameter name.
+     *
+     * @return array The attributes with enum cases.
+     *
+     * @throws InvalidArgumentException if a value is not the value of a case.
+     */
+    public static function castAttributes(array $attributes): array
+    {
+        foreach ((new ReflectionClass(static::class))->getConstructor()?->getParameters() ?? [] as $param) {
+            $name = $param->getName();
+            $value = $attributes[$name] ?? null;
+            $type = $param->getType();
+
+            if ((is_string($value) || is_int($value))
+                && $type instanceof ReflectionNamedType
+                && is_subclass_of($type->getName(), BackedEnum::class)
+            ) {
+                $attributes[$name] = $type->getName()::tryFrom($value)
+                    ?? throw new InvalidArgumentException("The $name '$value' is not a valid {$type->getName()}.");
+            }
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * Check that the rule can calculate a time in a timezone.
+     *
+     * @param string $timezone The timezone to check.
+     *
+     * @return string The same timezone.
+     *
+     * @throws InvalidArgumentException if the timezone does not exist.
+     */
+    protected static function requireTimezone(string $timezone): string
+    {
+        try {
+            Carbon::now($timezone);
+        } catch (Throwable) {
+            throw new InvalidArgumentException("The timezone '$timezone' is not valid.");
+        }
+
+        return $timezone;
     }
 
     /**

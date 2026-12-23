@@ -1,0 +1,89 @@
+<?php
+
+namespace ThreeLeaf\ValidationEngine\Casts;
+
+use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+use ThreeLeaf\ValidationEngine\Models\Rule;
+
+/**
+ * Casts the parameters of a {@link Rule} between a PHP array and a JSON object.
+ *
+ * It differs from the Laravel <code>json</code> cast in two ways:
+ *
+ * - The JSON is always an object. Laravel writes an empty array as <code>[]</code>; this cast writes <code>{}</code>.
+ * - It reads and accepts a JSON-encoded string. In version 2.x the documented way to create a rule encoded the
+ *   parameters twice, so the column of such a row holds a JSON string that contains the object.
+ *
+ * @implements CastsAttributes<array, array|string|null>
+ */
+class ParametersCast implements CastsAttributes, SerializesCastableAttributes
+{
+    /**
+     * Get the parameters from the stored JSON.
+     *
+     * A value that does not contain an object is returned as it is, so that it can be seen and corrected.
+     * {@link Rule::instantiateRule()} refuses it.
+     *
+     * @param Model  $model      The rule.
+     * @param string $key        The name of the attribute.
+     * @param mixed  $value      The stored JSON.
+     * @param array  $attributes The stored attributes of the rule.
+     *
+     * @return mixed The parameters, by name.
+     */
+    public function get(Model $model, string $key, mixed $value, array $attributes): mixed
+    {
+        $parameters = $value === null ? [] : json_decode($value, true);
+
+        if (is_string($parameters)) {
+            /* A row from version 2.x. */
+            $decoded = json_decode($parameters, true);
+            $parameters = is_array($decoded) ? $decoded : $parameters;
+        }
+
+        return $parameters;
+    }
+
+    /**
+     * Encode the parameters as one JSON object.
+     *
+     * @param Model  $model      The rule.
+     * @param string $key        The name of the attribute.
+     * @param mixed  $value      The parameters: an array with names as keys, a JSON object as a string, or null for none.
+     * @param array  $attributes The stored attributes of the rule.
+     *
+     * @return string The JSON to store.
+     *
+     * @throws InvalidArgumentException If the value is not a set of named parameters.
+     */
+    public function set(Model $model, string $key, mixed $value, array $attributes): string
+    {
+        $parameters = is_string($value) ? json_decode($value, true) : $value ?? [];
+
+        if (!is_array($parameters) || ($parameters !== [] && array_is_list($parameters))) {
+            throw new InvalidArgumentException("The $key must be a JSON object, with the constructor parameter names as keys.");
+        }
+
+        return json_encode((object)$parameters, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    /**
+     * Get the value for the array and JSON forms of the rule.
+     *
+     * An empty array becomes an object, because PHP encodes an empty array as a JSON list.
+     *
+     * @param Model  $model      The rule.
+     * @param string $key        The name of the attribute.
+     * @param mixed  $value      The parameters.
+     * @param array  $attributes The stored attributes of the rule.
+     *
+     * @return mixed The parameters.
+     */
+    public function serialize(Model $model, string $key, mixed $value, array $attributes): mixed
+    {
+        return $value === [] ? (object)[] : $value;
+    }
+}

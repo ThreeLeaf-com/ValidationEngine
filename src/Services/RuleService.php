@@ -5,6 +5,7 @@ namespace ThreeLeaf\ValidationEngine\Services;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 use Throwable;
 
@@ -44,9 +45,12 @@ class RuleService
      */
     public function compileRule(Rule $rule): ?ValidationRule
     {
-        /* Retrieve the rule parameters */
         try {
-            return Container::getInstance()->makeWith($rule->rule_type, $rule->parameters);
+            if (!Rule::isRuleClass($rule->rule_type)) {
+                throw new InvalidArgumentException("Invalid rule type: $rule->rule_type must be a concrete class that extends ValidationEngineRule.");
+            }
+
+            return Container::getInstance()->makeWith($rule->rule_type, $rule->rule_type::castAttributes($rule->parameters));
         } catch (Throwable $exception) {
             $parameters = json_encode($rule->parameters);
             Log::error("Error instantiating '$rule->rule_type' with parameters '$parameters':\n", $exception->getTrace());

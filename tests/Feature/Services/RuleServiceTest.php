@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator as LaravelValidator;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\TestCase;
+use ThreeLeaf\ValidationEngine\Enums\DayOfWeek;
 use ThreeLeaf\ValidationEngine\Models\Rule;
+use ThreeLeaf\ValidationEngine\Rules\DayOfWeekRule;
 use ThreeLeaf\ValidationEngine\Rules\DayTimeRule;
 use ThreeLeaf\ValidationEngine\Services\RuleService;
 
@@ -82,6 +84,34 @@ class RuleServiceTest extends TestCase
         $compiledRule = $this->ruleService->compileRule($rule);
 
         $this->assertNull($compiledRule, 'The rule should return null if an exception occurs.');
+    }
+
+    /** Test that {@link RuleService::compileRule()} converts the value of an enum case, as stored JSON contains it. */
+    #[Test]
+    public function compileRuleWithEnumValue()
+    {
+        $rule = new Rule(['rule_type' => DayOfWeekRule::class, 'parameters' => ['dayOfWeek' => 'Monday']]);
+
+        $compiledRule = $this->ruleService->compileRule($rule);
+
+        $this->assertInstanceOf(DayOfWeekRule::class, $compiledRule);
+        $this->assertSame(DayOfWeek::MONDAY, $compiledRule->dayOfWeek);
+    }
+
+    /** Test that {@link RuleService::compileRule()} does not build a class that is not a rule. */
+    #[Test]
+    public function compileRuleRefusesOtherClasses()
+    {
+        $rule = new Rule();
+        $rule->setRawAttributes(['rule_type' => RuleService::class, 'parameters' => '{}']);
+        $built = false;
+        $this->app->bind(RuleService::class, function () use (&$built) {
+            $built = true;
+        });
+        Log::shouldReceive('error')->once();
+
+        $this->assertNull($this->ruleService->compileRule($rule));
+        $this->assertFalse($built, 'The container should not build the class.');
     }
 
     protected function setUp(): void

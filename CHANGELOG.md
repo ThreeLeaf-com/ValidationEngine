@@ -14,3 +14,32 @@ This file lists the changes that affect applications that install this package.
 - Laravel 12 is not supported. The package is tested on Laravel 13 only. Composer
   does not check the Laravel version of your application, so upgrade the
   application to Laravel 13 before you update this package.
+- In the rules API, `parameters` is a JSON object. A JSON-encoded string, which
+  version 2.x needed, gets a `422` response.
+- In the rules API, `parameters` is optional. A missing or `null` value means an
+  empty object. `PUT` and `PATCH` replace the rule, so an update without
+  `parameters` clears the stored value. Version 2.x kept it.
+- `Rule::$parameters` is always an array when the row contains a JSON object. Code
+  that calls `json_decode($rule->parameters)` fails: use the array.
+- `Rule::create()` and `update()` throw `InvalidArgumentException` when
+  `parameters` is a list with values, a number, or text that is not a JSON object.
+- `DaysOfWeekRule` throws `InvalidArgumentException` for an unknown day, and the
+  day and time rules do so for a timezone that does not exist. Before, the error
+  came later, or `TimeOfDayRule` refused every value.
+- `RuleService::compileRule()` returns `null` for a class that does not extend
+  `ValidationEngineRule`.
+
+### Fixed
+
+- `POST`, `PUT` and `PATCH` on the rules API return `422`, not `500`, for a
+  `rule_type` that is not a concrete rule class and for `parameters` that the rule
+  class refuses.
+- A rule that the API creates can be evaluated. Version 2.x encoded the parameters
+  twice. Rows that 2.x stored that way load correctly.
+- `DayOfWeekRule` and `DayTimeRule` can be built from stored parameters: the value
+  of an enum case, for example `Monday`, is converted to the case.
+- `EnumRule` works with an enum that has no values.
+- `POST /validators/validate` returns the documented `500` body for every error.
+- `POST /validator-rules` does not return an `id` that does not exist.
+- The OpenAPI schemas agree with the responses, `created_at` and `updated_at`
+  included.

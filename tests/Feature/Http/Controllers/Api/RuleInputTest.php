@@ -1,0 +1,350 @@
+<?php
+
+namespace Tests\Feature\Http\Controllers\Api;
+
+use Closure;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use stdClass;
+use Tests\Feature\TestCase;
+use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
+use ThreeLeaf\ValidationEngine\Http\Requests\RuleRequest;
+use ThreeLeaf\ValidationEngine\Models\Rule;
+use ThreeLeaf\ValidationEngine\Models\Validator;
+use ThreeLeaf\ValidationEngine\Models\ValidatorRule;
+use ThreeLeaf\ValidationEngine\Rules\DayOfWeekRule;
+use ThreeLeaf\ValidationEngine\Rules\DaysOfWeekRule;
+use ThreeLeaf\ValidationEngine\Rules\DayTimeRule;
+use ThreeLeaf\ValidationEngine\Rules\EnumRule;
+use ThreeLeaf\ValidationEngine\Rules\NoneOfRule;
+use ThreeLeaf\ValidationEngine\Rules\OneOfRule;
+use ThreeLeaf\ValidationEngine\Rules\TimeOfDayRule;
+use ThreeLeaf\ValidationEngine\Rules\TimesOfDayRule;
+use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
+
+/** Test the input contract of the rules API: {@link RuleRequest}. */
+class RuleInputTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** A body that the API accepts. */
+    private const VALID = [
+        'attribute' => 'status',
+        'rule_type' => EnumRule::class,
+        'parameters' => ['enumClass' => ActiveStatus::class, 'allowedValues' => ['Active']],
+    ];
+
+    /**
+     * Bodies that the API refuses, as changes to {@link self::VALID}, and the field that the error names.
+     *
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function refusedBodies(): array
+    {
+        $enum = ['enumClass' => ActiveStatus::class];
+
+        return [
+            'rule_type is not a class' => [['rule_type' => 'nope'], 'rule_type'],
+            'rule_type is a class that is not a rule' => [['rule_type' => stdClass::class], 'rule_type'],
+            'rule_type is a model' => [['rule_type' => Rule::class], 'rule_type'],
+            'rule_type is the abstract base class' => [['rule_type' => ValidationEngineRule::class], 'rule_type'],
+            'rule_type is an abstract rule' => [['rule_type' => AbstractTestRule::class], 'rule_type'],
+            'rule_type is a list' => [['rule_type' => [EnumRule::class]], 'rule_type'],
+            'rule_type is a number' => [['rule_type' => 1], 'rule_type'],
+            'rule_type is null' => [['rule_type' => null], 'rule_type'],
+            'parameters is a JSON-encoded string' => [['parameters' => json_encode($enum)], 'parameters'],
+            'parameters is a string that is not JSON' => [['parameters' => '{oops'], 'parameters'],
+            'parameters is a number' => [['parameters' => 5], 'parameters'],
+            'parameters is false' => [['parameters' => false], 'parameters'],
+            'parameters is a list' => [['parameters' => ['Active']], 'parameters'],
+            'a required parameter is absent' => [['parameters' => ['allowedValues' => ['Active']]], 'parameters'],
+            'parameters is null for a rule that needs one' => [['parameters' => null], 'parameters'],
+            'a parameter has the wrong type' => [['parameters' => ['enumClass' => ['a']]], 'parameters'],
+            'the enum does not exist' => [['parameters' => ['enumClass' => 'App\\Nope']], 'parameters'],
+            'an allowed value is not a case' => [['parameters' => $enum + ['allowedValues' => ['Nope']]], 'parameters'],
+            'the day does not exist' => [
+                ['rule_type' => DayOfWeekRule::class, 'parameters' => ['dayOfWeek' => 'Someday']],
+                'parameters',
+            ],
+            'one of the days does not exist' => [
+                ['rule_type' => DaysOfWeekRule::class, 'parameters' => ['daysOfWeek' => ['Monday', 'Someday']]],
+                'parameters',
+            ],
+            'the timezone of a day does not exist' => [
+                ['rule_type' => DayOfWeekRule::class, 'parameters' => ['dayOfWeek' => 'All', 'timezone' => 'Mars/Base']],
+                'parameters',
+            ],
+            'the timezone of several days does not exist' => [
+                ['rule_type' => DaysOfWeekRule::class, 'parameters' => ['timezone' => 'Mars/Base']],
+                'parameters',
+            ],
+            'the timezone of a time does not exist' => [
+                ['rule_type' => TimeOfDayRule::class, 'parameters' => ['timezone' => 'Mars/Base']],
+                'parameters',
+            ],
+            'a time range is incomplete' => [
+                ['rule_type' => TimesOfDayRule::class, 'parameters' => ['timeRanges' => [['startTime' => '09:00']]]],
+                'parameters',
+            ],
+        ];
+    }
+
+    /**
+     * Test that POST answers 422, names the field and stores nothing.
+     *
+     * @param array<string, mixed> $changes The changes to the valid body.
+     * @param string               $field   The field that the error names.
+     */
+    #[Test]
+    #[DataProvider('refusedBodies')]
+    public function storeRefuses(array $changes, string $field)
+    {
+        $response = $this->postJson('/api/rules', array_merge(self::VALID, $changes));
+
+        $response->assertStatus(422)->assertOnlyJsonValidationErrors($field);
+        $this->assertDatabaseCount(Rule::TABLE_NAME, 0);
+    }
+
+    /**
+     * Test that PUT and PATCH answer 422, name the field and change nothing.
+     *
+     * @param array<string, mixed> $changes The changes to the valid body.
+     * @param string               $field   The field that the error names.
+     */
+    #[Test]
+    #[DataProvider('refusedBodies')]
+    public function updateRefuses(array $changes, string $field)
+    {
+        $rule = Rule::create(self::VALID);
+        $before = DB::table(Rule::TABLE_NAME)->first();
+
+        foreach (['PUT', 'PATCH'] as $method) {
+            $response = $this->json($method, "/api/rules/$rule->rule_id", array_merge(self::VALID, $changes));
+
+            $response->assertStatus(422)->assertOnlyJsonValidationErrors($field);
+            $this->assertEquals($before, DB::table(Rule::TABLE_NAME)->first());
+        }
+    }
+
+    /**
+     * A rule of each type as an API client sends it, a value that passes and a value that fails.
+     *
+     * @return array<string, array{class-string, array<string, mixed>, mixed, mixed}>
+     */
+    public static function everyRuleType(): array
+    {
+        /* 7 September 2026 is a Monday. */
+        $range = ['startTime' => '09:00', 'endTime' => '17:00', 'timezone' => 'UTC'];
+
+        return [
+            'EnumRule' => [
+                EnumRule::class,
+                ['enumClass' => ActiveStatus::class, 'allowedValues' => ['Active']],
+                'Active',
+                'Inactive',
+            ],
+            'OneOfRule' => [OneOfRule::class, ['allowedValues' => ['US', '/^C/', 7]], 'CA', 'FR'],
+            'NoneOfRule' => [NoneOfRule::class, ['disallowedValues' => ['bogus']], 'fine', 'bogus'],
+            'DayOfWeekRule' => [
+                DayOfWeekRule::class,
+                ['dayOfWeek' => 'Monday'],
+                '2026-09-07 10:00:00',
+                '2026-09-08 10:00:00',
+            ],
+            'DaysOfWeekRule' => [
+                DaysOfWeekRule::class,
+                ['daysOfWeek' => ['Monday', 'Weekend'], 'timezone' => 'UTC'],
+                '2026-09-06 10:00:00',
+                '2026-09-08 10:00:00',
+            ],
+            'TimeOfDayRule' => [TimeOfDayRule::class, $range, '2026-09-07 10:00:00', '2026-09-07 18:00:00'],
+            'TimesOfDayRule' => [
+                TimesOfDayRule::class,
+                ['timeRanges' => [$range]],
+                '2026-09-07 10:00:00',
+                '2026-09-07 18:00:00',
+            ],
+            'DayTimeRule' => [
+                DayTimeRule::class,
+                ['dayOfWeek' => 'Monday'] + $range,
+                '2026-09-07 10:00:00',
+                '2026-09-08 10:00:00',
+            ],
+        ];
+    }
+
+    /**
+     * Test that a rule created through the API reads back as sent, and that a validator evaluates it.
+     *
+     * @param string               $ruleType   The rule class.
+     * @param array<string, mixed> $parameters The parameters that the client sends.
+     * @param mixed                $passes     A value that the rule accepts.
+     * @param mixed                $fails      A value that the rule refuses.
+     */
+    #[Test]
+    #[DataProvider('everyRuleType')]
+    public function createdRuleIsEvaluated(string $ruleType, array $parameters, mixed $passes, mixed $fails)
+    {
+        $body = ['attribute' => 'subject', 'rule_type' => $ruleType, 'parameters' => $parameters];
+
+        $created = $this->postJson('/api/rules', $body)->assertCreated()->assertJson($body);
+        $ruleId = $created->json('rule_id');
+        $this->attachToValidator($ruleId);
+
+        $shown = $this->getJson("/api/rules/$ruleId")->assertOk();
+        $this->assertSame($parameters, $shown->json('parameters'));
+        $this->assertInstanceOf(stdClass::class, $this->rawParameters($shown));
+        $this->assertSame($parameters, json_decode($this->storedParameters(), true));
+
+        $this->validate($passes)->assertOk()->assertExactJson(['success' => true]);
+        $this->validate($fails)->assertStatus(422)->assertExactJson(['success' => false]);
+    }
+
+    /**
+     * Bodies without parameters, as JSON text, because a PHP array cannot express <code>{}</code>.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function emptyParameters(): array
+    {
+        return [
+            'missing' => [''],
+            'null' => [', "parameters": null'],
+            'an empty object' => [', "parameters": {}'],
+            'an empty list, which is how PHP encodes an empty array' => [', "parameters": []'],
+        ];
+    }
+
+    /**
+     * Test that missing, null and empty parameters all mean an empty object on POST and PUT.
+     *
+     * @param string $parameters The part of the body with the parameters.
+     */
+    #[Test]
+    #[DataProvider('emptyParameters')]
+    public function emptyParametersMeanAnEmptyObject(string $parameters)
+    {
+        $body = '{"attribute": "subject", "rule_type": ' . json_encode(DayTimeRule::class) . $parameters . '}';
+        $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
+
+        $created = $this->call('POST', '/api/rules', [], [], [], $headers, $body)->assertCreated();
+        $this->assertEquals(new stdClass(), $this->rawParameters($created));
+        $this->assertSame('{}', $this->storedParameters());
+
+        $ruleId = $created->json('rule_id');
+        $this->attachToValidator($ruleId);
+        $this->validate('2026-09-07 10:00:00')->assertOk();
+
+        Rule::find($ruleId)->update(['parameters' => ['startTime' => '09:00']]);
+        $updated = $this->call('PUT', "/api/rules/$ruleId", [], [], [], $headers, $body)->assertOk();
+        $this->assertEquals(new stdClass(), $this->rawParameters($updated));
+        $this->assertSame('{}', $this->storedParameters());
+
+        $this->assertEquals([new stdClass()], array_column(json_decode($this->getJson('/api/rules')->content()), 'parameters'));
+    }
+
+    /** Test that the API stores the class name as PHP declares it, whatever spelling the client uses. */
+    #[Test]
+    public function ruleTypeIsStoredInItsCanonicalForm()
+    {
+        $body = array_merge(self::VALID, ['rule_type' => '\\' . strtoupper(EnumRule::class)]);
+        class_exists(EnumRule::class);
+
+        $this->postJson('/api/rules', $body)->assertCreated()->assertJsonPath('rule_type', EnumRule::class);
+        $this->assertDatabaseHas(Rule::TABLE_NAME, ['rule_type' => EnumRule::class]);
+    }
+
+    /** Test that an application can use its own rule class. */
+    #[Test]
+    public function ruleTypeCanBeARuleOfTheApplication()
+    {
+        $body = ['attribute' => 'subject', 'rule_type' => ConcreteTestRule::class];
+
+        $this->attachToValidator($this->postJson('/api/rules', $body)->assertCreated()->json('rule_id'));
+
+        $this->validate('yes')->assertOk();
+        $this->validate('no')->assertStatus(422);
+    }
+
+    /** Test that an unexpected error of a rule gives the documented 500 body. */
+    #[Test]
+    public function errorDuringEvaluationGivesTheDocumentedBody()
+    {
+        $this->attachToValidator(Rule::create(self::VALID)->rule_id, 'status');
+
+        $this->validate(['not', 'a', 'string'], 'status')
+            ->assertStatus(500)
+            ->assertExactJson(['success' => false, 'error' => 'Internal Server Error']);
+    }
+
+    /**
+     * Get the parameters of a response without the conversion of JSON objects to PHP arrays.
+     *
+     * @param TestResponse $response The response with one rule.
+     *
+     * @return mixed The parameters.
+     */
+    private function rawParameters(TestResponse $response): mixed
+    {
+        return json_decode($response->content())->parameters;
+    }
+
+    /**
+     * Get the parameters column of the only rule, as the database stores it.
+     *
+     * @return string The JSON text.
+     */
+    private function storedParameters(): string
+    {
+        return DB::table(Rule::TABLE_NAME)->sole()->parameters;
+    }
+
+    /**
+     * Create an active validator with one rule.
+     *
+     * @param string $ruleId The rule.
+     */
+    private function attachToValidator(string $ruleId): void
+    {
+        $validator = Validator::create(['name' => 'subject-validator', 'active_status' => ActiveStatus::ACTIVE]);
+        ValidatorRule::create([
+            'validator_id' => $validator->validator_id,
+            'rule_id' => $ruleId,
+            'order_number' => 1,
+            'active_status' => ActiveStatus::ACTIVE,
+        ]);
+    }
+
+    /**
+     * Evaluate a value through the API.
+     *
+     * @param mixed  $value     The value.
+     * @param string $attribute The attribute that the rule checks.
+     *
+     * @return TestResponse The response.
+     */
+    private function validate(mixed $value, string $attribute = 'subject'): TestResponse
+    {
+        return $this->postJson('/api/validators/validate', ['validator_id' => 'subject-validator', $attribute => $value]);
+    }
+}
+
+/** A rule class that cannot be instantiated. */
+abstract class AbstractTestRule extends ValidationEngineRule
+{
+}
+
+/** A rule class of an application, without a constructor. */
+class ConcreteTestRule extends AbstractTestRule
+{
+    /** {@inheritDoc} */
+    public function validate(string $attribute, mixed $value, Closure $fail): void
+    {
+        if ($value !== 'yes') {
+            $fail("The $attribute must be yes.");
+        }
+    }
+}

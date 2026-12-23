@@ -5,6 +5,7 @@ namespace ThreeLeaf\ValidationEngine\Casts;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use ReflectionClass;
 
 /**
  * This custom cast is used to validate that a given string represents a valid class name
@@ -76,6 +77,9 @@ class ClassCast implements CastsAttributes
     /**
      * Prepare the given value for storage in the database.
      *
+     * PHP finds a loaded class whatever the letter case, but an autoloader on a case-sensitive file system does not.
+     * The declared name is therefore stored, without a leading backslash.
+     *
      * @param Model  $model
      * @param string $key
      * @param mixed  $value
@@ -93,6 +97,6 @@ class ClassCast implements CastsAttributes
             throw new InvalidArgumentException("$value does not extend, implement, or use $this->classType.");
         }
 
-        return $value;
+        return (new ReflectionClass($value))->getName();
     }
 }

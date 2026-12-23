@@ -3,6 +3,7 @@
 
 namespace ThreeLeaf\ValidationEngine\Rules;
 
+use BackedEnum;
 use Closure;
 use InvalidArgumentException;
 use ReflectionEnum;
@@ -112,8 +113,8 @@ class EnumRule extends ValidationEngineRule
         } elseif ($input instanceof $this->enumClass) {
             $convertedEnum = $input;
         } else {
-            /** @noinspection PhpUndefinedMethodInspection tryFrom is a standard enum function. */
-            $enumInstance = $this->enumClass::tryFrom($input);
+            /* Only a backed enum has values; the cases of a pure enum have names only. */
+            $enumInstance = is_subclass_of($this->enumClass, BackedEnum::class) ? $this->enumClass::tryFrom($input) : null;
 
             if ($enumInstance !== null) {
                 $convertedEnum = $enumInstance;

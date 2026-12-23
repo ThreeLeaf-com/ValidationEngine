@@ -14,6 +14,17 @@ use ThreeLeaf\ValidationEngine\Rules\EnumRule;
 /** Test {@link EnumRule}. */
 class EnumRuleTest extends TestCase
 {
+    /** Test that an enum without values matches the names of its cases. */
+    #[Test]
+    public function pureEnumMatchesNames()
+    {
+        $rule = new EnumRule(PureEnum::class, ['FIRST']);
+
+        $this->assertTrue($rule->isValidFor('first'));
+        $this->assertFalse($rule->isValidFor('SECOND'));
+        $this->assertFalse($rule->isValidFor('unknown'));
+    }
+
     /** Test {@link EnumRule::validate()}. */
     #[Test]
     public function validate()
@@ -191,4 +202,11 @@ class EnumRuleTest extends TestCase
 class InvalidEnum
 {
     // No parse method
+}
+
+/** An enum whose cases have no values. */
+enum PureEnum
+{
+    case FIRST;
+    case SECOND;
 }

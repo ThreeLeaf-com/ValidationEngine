@@ -4,6 +4,7 @@ namespace ThreeLeaf\ValidationEngine\Rules;
 
 use Carbon\Carbon;
 use Closure;
+use InvalidArgumentException;
 use ThreeLeaf\ValidationEngine\Enums\DayOfWeek;
 
 /**
@@ -26,17 +27,20 @@ class DaysOfWeekRule extends ValidationEngineRule
     /**
      * Create a new DaysOfWeekRule instance.
      *
-     * @param DayOfWeek[] $daysOfWeek The array of days of the week to validate against
-     * @param string      $timezone   The timezone to be used for validation, defaults to 'UTC'
+     * @param array<DayOfWeek|string> $daysOfWeek The days of the week to validate against, as cases or their values
+     * @param string                  $timezone   The timezone to be used for validation, defaults to 'UTC'
+     *
+     * @throws InvalidArgumentException If a day or the timezone does not exist.
      */
     public function __construct(array $daysOfWeek = [DayOfWeek::ALL], string $timezone = 'UTC')
     {
         $days = [];
         foreach ($daysOfWeek as $dayOfWeek) {
-            $days[] = $dayOfWeek instanceof DayOfWeek ? $dayOfWeek : DayOfWeek::tryFrom($dayOfWeek);
+            $days[] = $dayOfWeek instanceof DayOfWeek ? $dayOfWeek : DayOfWeek::tryFrom($dayOfWeek)
+                ?? throw new InvalidArgumentException("The day of the week '$dayOfWeek' is not valid.");
         }
         $this->daysOfWeek = $days;
-        $this->timezone = $timezone;
+        $this->timezone = self::requireTimezone($timezone);
     }
 
     /**

@@ -44,8 +44,9 @@ original value.
 
 ## What the trait does not do
 
-- It does not set `$incrementing = false` or `$keyType`. Those are not needed
-  here, because the join table is only ever written with both keys supplied.
+- It does not set `$incrementing = false`. The model that uses the trait must do
+  that. Otherwise Eloquent asks the database for a generated ID after an insert,
+  and the new model, and the API response, contain an `id` that no column holds.
 - It does not make `find()` work. Callers look rows up with explicit `where`
   clauses — this is why
   [Validator Rules Endpoints](/api/validator-rules-endpoints.md) use no

@@ -154,8 +154,8 @@ class ValidatorRuleController extends Controller
         ],
         requestBody: new OA\RequestBody(
             required: true,
-            description: 'Updated ValidatorRule object',
-            content: new OA\JsonContent(ref: '#/components/schemas/ValidatorRule'),
+            description: 'Validator rule data. Both IDs must match the path.',
+            content: new OA\JsonContent(ref: '#/components/schemas/ValidatorRuleRequest'),
         ),
         responses: [
             new OA\Response(

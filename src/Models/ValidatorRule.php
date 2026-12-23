@@ -28,7 +28,7 @@ use ThreeLeaf\ValidationEngine\Traits\HasCompositeKey;
  */
 #[OA\Schema(
     schema: 'ValidatorRule',
-    required: ['validator_id', 'rule_id', 'order_number', 'active_status'],
+    required: ['validator_id', 'rule_id', 'order_number', 'active_status', 'created_at', 'updated_at'],
     properties: [
         new OA\Property(
             property: 'validator_id',
@@ -55,6 +55,20 @@ use ThreeLeaf\ValidationEngine\Traits\HasCompositeKey;
             ref: '#/components/schemas/ActiveStatus',
             description: 'Indicates whether the rule is currently active or inactive in the validator.',
         ),
+        new OA\Property(
+            property: 'created_at',
+            type: 'string',
+            format: 'date-time',
+            description: 'The time when the association was created',
+            example: '2026-12-23T10:35:03.000000Z',
+        ),
+        new OA\Property(
+            property: 'updated_at',
+            type: 'string',
+            format: 'date-time',
+            description: 'The time when the association was last updated',
+            example: '2026-12-23T10:35:03.000000Z',
+        ),
     ],
 )]
 class ValidatorRule extends Model
@@ -65,6 +79,9 @@ class ValidatorRule extends Model
     public const TABLE_NAME = ValidatorEngineConstants::TABLE_PREFIX . 'validator_rules';
 
     protected $table = self::TABLE_NAME;
+
+    /** @var bool False, because the table has no generated ID. Otherwise Eloquent adds an <code>id</code> to a new model. */
+    public $incrementing = false;
 
     /** @var string[] composite primary key. */
     protected array $primaryKeys = ['validator_id', 'rule_id'];
