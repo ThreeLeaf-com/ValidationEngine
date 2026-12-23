@@ -110,6 +110,7 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
 
             if ((is_string($value) || is_int($value))
                 && $type instanceof ReflectionNamedType
+                && !$type->isBuiltin()
                 && is_subclass_of($type->getName(), BackedEnum::class)
             ) {
                 try {

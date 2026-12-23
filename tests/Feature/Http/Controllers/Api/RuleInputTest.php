@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Api;
 
 use Closure;
+use Error;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -76,6 +77,7 @@ class RuleInputTest extends TestCase
             'a required parameter is absent' => [['parameters' => ['allowedValues' => ['Active']]], 'parameters'],
             'parameters is null for a rule that needs one' => [['parameters' => null], 'parameters'],
             'a parameter has the wrong type' => [['parameters' => ['enumClass' => ['a']]], 'parameters'],
+            'an allowed value is a list' => [['parameters' => $enum + ['allowedValues' => [['a']]]], 'parameters'],
             'the enum does not exist' => [['parameters' => ['enumClass' => 'App\\Nope']], 'parameters'],
             'an allowed value is not a case' => [['parameters' => $enum + ['allowedValues' => ['Nope']]], 'parameters'],
             'the day does not exist' => [
@@ -353,13 +355,23 @@ class RuleInputTest extends TestCase
         $this->validate('no')->assertStatus(422);
     }
 
+    /** Test that a list or an object is not a case of an enum. */
+    #[Test]
+    public function listIsNotAnEnumCase()
+    {
+        $this->attachToValidator(Rule::create(array_merge(self::VALID, ['attribute' => 'subject']))->rule_id);
+
+        $this->validate(['Active'])->assertStatus(422)->assertExactJson(['success' => false]);
+        $this->validate(['a' => 'Active'])->assertStatus(422)->assertExactJson(['success' => false]);
+    }
+
     /** Test that an unexpected error of a rule gives the documented 500 body. */
     #[Test]
     public function errorDuringEvaluationGivesTheDocumentedBody()
     {
-        $this->attachToValidator(Rule::create(self::VALID)->rule_id);
+        $this->attachToValidator(Rule::create(['attribute' => 'subject', 'rule_type' => ConcreteTestRule::class])->rule_id);
 
-        $this->validate(['not', 'a', 'string'], 'status')
+        $this->validate('raise an error')
             ->assertStatus(500)
             ->assertExactJson(['success' => false, 'error' => 'Internal Server Error']);
     }
@@ -405,14 +417,13 @@ class RuleInputTest extends TestCase
     /**
      * Evaluate a value through the API.
      *
-     * @param mixed  $value     The value.
-     * @param string $attribute The attribute that the rule checks.
+     * @param mixed $value The value.
      *
      * @return TestResponse The response.
      */
-    private function validate(mixed $value, string $attribute = 'subject'): TestResponse
+    private function validate(mixed $value): TestResponse
     {
-        return $this->postJson('/api/validators/validate', ['validator_id' => 'subject-validator', $attribute => $value]);
+        return $this->postJson('/api/validators/validate', ['validator_id' => 'subject-validator', 'subject' => $value]);
     }
 }
 
@@ -427,6 +438,9 @@ class ConcreteTestRule extends AbstractTestRule
     /** {@inheritDoc} */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        if ($value === 'raise an error') {
+            throw new Error('An error of the rule.');
+        }
         if ($value !== 'yes') {
             $fail("The $attribute must be yes.");
         }

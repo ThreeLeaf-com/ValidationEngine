@@ -72,7 +72,7 @@ class EnumRule extends ValidationEngineRule
         $this->allowedValues = $this->convertToEnumArray($allowedValues);
         if (count($allowedValues) > count($this->allowedValues)) {
             $allowedValuesString = implode(', ', array_map(function ($value) {
-                return (string)$value;
+                return is_scalar($value) ? (string)$value : json_encode($value);
             }, $allowedValues));
             throw new InvalidArgumentException("At least one of [$allowedValuesString] is not a valid instance of $this->enumClass.");
         }
@@ -118,14 +118,14 @@ class EnumRule extends ValidationEngineRule
                 /* Only a backed enum has values; the cases of a pure enum have names only. */
                 $enumInstance = is_subclass_of($this->enumClass, BackedEnum::class) ? $this->enumClass::tryFrom($input) : null;
             } catch (TypeError) {
-                /* Text is never the value of an enum with integer values, but it can be the name of a case. */
+                /* Text for an enum with integer values can still be the name of a case. An array is never a case. */
                 $enumInstance = null;
             }
 
             if ($enumInstance !== null) {
                 $convertedEnum = $enumInstance;
             } else {
-                $convertedEnum = $this->convertToEnumByName($input);
+                $convertedEnum = is_string($input) ? $this->convertToEnumByName($input) : null;
             }
         }
 
