@@ -4,7 +4,7 @@
 
 **Supports Laravel 13 on PHP 8.3.38+, 8.4.29+, 8.5.14+, or 8.6.1+**
 
-Laravel 12 and PHP 8.2 are not supported. See the [changelog](CHANGELOG.md) for this breaking change.
+Laravel 12 and PHP 8.2 are not supported. See the [upgrade notes](UPGRADE.md) for the steps from 2.x and the [changelog](CHANGELOG.md) for all changes.
 
 ## Overview
 
