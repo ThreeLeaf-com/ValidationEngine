@@ -17,7 +17,9 @@ use ThreeLeaf\ValidationEngine\Enums\DayOfWeek;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 use ThreeLeaf\ValidationEngine\Rules\DayTimeRule;
 use ThreeLeaf\ValidationEngine\Rules\EnumRule;
+use ThreeLeaf\ValidationEngine\Rules\OneOfRule;
 use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
+use ThreeLeaf\ValidationEngine\Services\RuleService;
 
 /** Test {@link Rule}. */
 class RuleTest extends TestCase
@@ -194,13 +196,36 @@ class RuleTest extends TestCase
         }
     }
 
-    /** Test that a row without an object is visible, but is not evaluated with the default arguments. */
-    #[Test]
-    public function rowWithoutAnObjectIsNotInstantiated()
+    /**
+     * Stored JSON without named parameters, and the value that the model shows.
+     *
+     * @return array<string, array{string, mixed}>
+     */
+    public static function unusableParameters(): array
     {
-        $rule = $this->storeRow('"{oops"', DayTimeRule::class);
+        return [
+            'text' => ['"{oops"', '{oops'],
+            'a list' => ['["Monday"]', ['Monday']],
+            'a list encoded twice' => ['"[\\"Monday\\"]"', ['Monday']],
+            'a number' => ['5', 5],
+            'null' => ['null', null],
+        ];
+    }
 
-        $this->assertSame('{oops', $rule->toArray()['parameters']);
+    /**
+     * Test that a row without an object is visible, but is not evaluated with the default arguments.
+     *
+     * @param string $stored The content of the column.
+     * @param mixed  $shown  The value that the model shows.
+     */
+    #[Test]
+    #[DataProvider('unusableParameters')]
+    public function rowWithoutAnObjectIsNotInstantiated(string $stored, mixed $shown)
+    {
+        $rule = $this->storeRow($stored, DayTimeRule::class);
+
+        $this->assertSame($shown, $rule->toArray()['parameters']);
+        $this->assertNull(app(RuleService::class)->compileRule($rule));
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage("rule $rule->rule_id does not contain a JSON object");
@@ -218,6 +243,19 @@ class RuleTest extends TestCase
         ]);
 
         $this->assertSame('{"enumClass":"Example"}', DB::table(Rule::TABLE_NAME)->sole()->parameters);
+    }
+
+    /** Test that a whole number with a decimal point keeps its type, because the list rules compare types. */
+    #[Test]
+    public function decimalNumberKeepsItsType()
+    {
+        $rule = Rule::create([
+            'attribute' => 'rate',
+            'rule_type' => OneOfRule::class,
+            'parameters' => ['allowedValues' => [1.0]],
+        ])->fresh();
+
+        $this->assertTrue($rule->instantiateRule()->isValidFor(1.0));
     }
 
     /** Test that a rule without parameters stores an empty object. */

@@ -6,6 +6,7 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use JsonException;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 
 /**
@@ -36,15 +37,46 @@ class ParametersCast implements CastsAttributes, SerializesCastableAttributes
      */
     public function get(Model $model, string $key, mixed $value, array $attributes): mixed
     {
-        $parameters = $value === null ? [] : json_decode($value, true);
+        $parameters = $value === null ? [] : self::decode($value);
 
         if (is_string($parameters)) {
             /* A row from version 2.x. */
-            $decoded = json_decode($parameters, true);
+            $decoded = self::decode($parameters);
             $parameters = is_array($decoded) ? $decoded : $parameters;
         }
 
         return $parameters;
+    }
+
+    /**
+     * Check that a value is a set of named parameters.
+     *
+     * @param mixed $parameters The decoded value.
+     *
+     * @return bool True for an empty array and for an array with names as keys.
+     */
+    public static function isNamed(mixed $parameters): bool
+    {
+        return is_array($parameters) && ($parameters === [] || !array_is_list($parameters));
+    }
+
+    /**
+     * Decode a JSON text.
+     *
+     * An exception, unlike a null result, does not leave an error in <code>json_last_error()</code>. Laravel reads that
+     * error when it encodes a response.
+     *
+     * @param string $json The text.
+     *
+     * @return mixed The decoded value, or the text itself if it is not JSON.
+     */
+    private static function decode(string $json): mixed
+    {
+        try {
+            return json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return $json;
+        }
     }
 
     /**
@@ -61,9 +93,9 @@ class ParametersCast implements CastsAttributes, SerializesCastableAttributes
      */
     public function set(Model $model, string $key, mixed $value, array $attributes): string
     {
-        $parameters = is_string($value) ? json_decode($value, true) : $value ?? [];
+        $parameters = is_string($value) ? self::decode($value) : $value ?? [];
 
-        if (!is_array($parameters) || ($parameters !== [] && array_is_list($parameters))) {
+        if (!self::isNamed($parameters)) {
             throw new InvalidArgumentException("The $key must be a JSON object, with the constructor parameter names as keys.");
         }
 

@@ -127,7 +127,7 @@ class EnumRule extends ValidationEngineRule
     }
 
     /**
-     * Attempts to convert a string to an enum instance by its name.
+     * Attempts to convert a string to an enum instance by its name, whatever the letter case.
      *
      * @param string $input The input string to match.
      *
@@ -136,12 +136,11 @@ class EnumRule extends ValidationEngineRule
     public function convertToEnumByName(string $input): ?UnitEnum
     {
         $result = null;
-        $input = strtoupper($input);
 
         try {
             $reflection = new ReflectionEnum($this->enumClass);
             foreach ($reflection->getCases() as $case) {
-                if ($case->getName() === $input) {
+                if (strcasecmp($case->getName(), $input) === 0) {
                     $result = $case->getValue();
                     break;
                 }

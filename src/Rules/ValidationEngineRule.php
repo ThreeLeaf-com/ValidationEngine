@@ -15,6 +15,8 @@ use ReflectionClass;
 use ReflectionException;
 use ReflectionNamedType;
 use Throwable;
+use TypeError;
+use ValueError;
 
 /**
  * Abstract class providing base functionality for validation rules.
@@ -110,12 +112,33 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
                 && $type instanceof ReflectionNamedType
                 && is_subclass_of($type->getName(), BackedEnum::class)
             ) {
-                $attributes[$name] = $type->getName()::tryFrom($value)
-                    ?? throw new InvalidArgumentException("The $name '$value' is not a valid {$type->getName()}.");
+                try {
+                    $attributes[$name] = $type->getName()::from($value);
+                } catch (ValueError|TypeError) {
+                    /* A TypeError means text for an enum with integer values. */
+                    throw new InvalidArgumentException("The $name '$value' is not a valid {$type->getName()}.");
+                }
             }
         }
 
         return $attributes;
+    }
+
+    /**
+     * Find the attributes that are not constructor parameters.
+     *
+     * {@link self::make()} ignores them. The API refuses them, because a misspelled name otherwise gives a rule with
+     * the default value. A subclass that takes other attributes in its own make() overrides this method too.
+     *
+     * @param array $attributes The attributes, by name.
+     *
+     * @return array<int|string> The unknown names.
+     */
+    public static function unknownAttributes(array $attributes): array
+    {
+        $params = (new ReflectionClass(static::class))->getConstructor()?->getParameters() ?? [];
+
+        return array_values(array_diff(array_keys($attributes), array_map(fn($param) => $param->getName(), $params)));
     }
 
     /**

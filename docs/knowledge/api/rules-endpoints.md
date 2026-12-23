@@ -37,7 +37,8 @@ An unknown UUID therefore produces `404` before the controller method runs.
 | `parameters` | no       | A JSON object with the constructor arguments of that class, by parameter name |
 
 A body that does not agree with the contract gets `422`, and the error names the
-field. Nothing is stored.
+field. Nothing is stored. Send `Accept: application/json`: without it, Laravel
+answers a refused body with a redirect.
 
 ### `parameters`
 
@@ -48,6 +49,10 @@ field. Nothing is stored.
   array that way.
 - `PUT` and `PATCH` replace the rule. An update without `parameters` therefore
   sets them to the empty object. It does not keep the stored value.
+- An unknown parameter name gets `422`. A misspelled name would otherwise give a rule
+  with the default value.
+- In an application that uses Laravel's `ConvertEmptyStringsToNull` middleware (the
+  default), an empty string arrives as `null` and also means an empty object.
 - An enum argument takes the value of the case, for example `"Monday"`.
 
 After the field checks, `RuleRequest` builds the rule once with
@@ -66,13 +71,15 @@ declares it, without a leading backslash. See
 
 A rule contains `rule_id`, `attribute`, `rule_type`, `parameters`, `created_at`
 and `updated_at`. `parameters` is always an object, `{}` when it is empty. The
-one exception is a row from version 2.x whose text is not JSON: the response
-contains that text, so that a client can find and correct the rule.
+one exception is a row from version 2.x that holds no object, for example text
+that is not JSON, or a list. The response contains that value, so that a client can
+find and correct the rule.
 
 # Examples
 
 ```bash
 curl -X POST http://localhost/api/rules \
+  -H 'Accept: application/json' \
   -H 'Content-Type: application/json' \
   -d '{
         "attribute": "active_status",

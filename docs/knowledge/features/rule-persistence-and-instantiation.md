@@ -57,7 +57,8 @@ public function instantiateRule(): ValidationEngineRule
 ```
 
 It checks `rule_type` with `Rule::isRuleClass()`, which accepts only a concrete
-subclass of `ValidationEngineRule`, and checks that `parameters` is an array. It
+subclass of `ValidationEngineRule`, and checks that `parameters` has names. A list
+has none, and `make()` would ignore its values. It
 throws `InvalidArgumentException` when either check fails, then calls
 `$this->rule_type::make($this->parameters)`.
 
@@ -86,6 +87,9 @@ that value. `'Monday'` becomes `DayOfWeek::MONDAY`. An unknown value throws
 `InvalidArgumentException`. All other values are passed through untouched. An
 enum inside an array argument is the work of the constructor, as in `EnumRule`
 and `DaysOfWeekRule`.
+
+`make()` ignores a key that is not a constructor parameter. The API refuses such a
+key, see `unknownAttributes()`.
 
 ## A second path: `RuleService::compileRule()`
 

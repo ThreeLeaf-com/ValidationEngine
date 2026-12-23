@@ -60,6 +60,18 @@ class RuleInputTest extends TestCase
             'parameters is a number' => [['parameters' => 5], 'parameters'],
             'parameters is false' => [['parameters' => false], 'parameters'],
             'parameters is a list' => [['parameters' => ['Active']], 'parameters'],
+            'parameters is a list for a rule that needs none' => [
+                ['rule_type' => DayTimeRule::class, 'parameters' => ['Monday']],
+                'parameters',
+            ],
+            'a parameter name is misspelled' => [
+                ['rule_type' => DayTimeRule::class, 'parameters' => ['dayofweek' => 'Monday']],
+                'parameters',
+            ],
+            'rule_type is a class that PHP cannot load' => [
+                ['rule_type' => 'Illuminate\\Broadcasting\\Mercure\\CachingTokenProvider'],
+                'rule_type',
+            ],
             'a required parameter is absent' => [['parameters' => ['allowedValues' => ['Active']]], 'parameters'],
             'parameters is null for a rule that needs one' => [['parameters' => null], 'parameters'],
             'a parameter has the wrong type' => [['parameters' => ['enumClass' => ['a']]], 'parameters'],
@@ -146,7 +158,7 @@ class RuleInputTest extends TestCase
                 'Active',
                 'Inactive',
             ],
-            'OneOfRule' => [OneOfRule::class, ['allowedValues' => ['US', '/^C/', 7]], 'CA', 'FR'],
+            'OneOfRule' => [OneOfRule::class, ['allowedValues' => ['US', '/^C/', 7, ['nested']]], 'CA', 'FR'],
             'NoneOfRule' => [NoneOfRule::class, ['disallowedValues' => ['bogus']], 'fine', 'bogus'],
             'DayOfWeekRule' => [
                 DayOfWeekRule::class,
@@ -244,6 +256,73 @@ class RuleInputTest extends TestCase
         $this->assertSame('{}', $this->storedParameters());
 
         $this->assertEquals([new stdClass()], array_column(json_decode($this->getJson('/api/rules')->content()), 'parameters'));
+    }
+
+    /**
+     * Raw bodies with content that JSON cannot store.
+     *
+     * @return array<string, array{string, string, string}>
+     */
+    public static function inexpressibleBodies(): array
+    {
+        $enum = 'attribute=a&rule_type=' . urlencode(DayTimeRule::class);
+
+        return [
+            'an infinite number' => [
+                'application/json',
+                '{"attribute": "a", "rule_type": ' . json_encode(OneOfRule::class) . ', "parameters": {"allowedValues": [1e999]}}',
+                'parameters',
+            ],
+            'a parameter that is not UTF-8' => [
+                'application/x-www-form-urlencoded',
+                "$enum&parameters[timezone]=%FF",
+                'parameters',
+            ],
+            'an attribute that is not UTF-8' => [
+                'application/x-www-form-urlencoded',
+                str_replace('attribute=a', 'attribute=%FF', $enum),
+                'attribute',
+            ],
+        ];
+    }
+
+    /**
+     * Test that content that JSON cannot store gets 422, not an encoding error.
+     *
+     * @param string $type  The content type.
+     * @param string $body  The raw body.
+     * @param string $field The field that the error names.
+     */
+    #[Test]
+    #[DataProvider('inexpressibleBodies')]
+    public function inexpressibleContentIsRefused(string $type, string $body, string $field)
+    {
+        $form = [];
+        if ($type !== 'application/json') {
+            parse_str($body, $form);
+        }
+        $headers = ['CONTENT_TYPE' => $type, 'HTTP_ACCEPT' => 'application/json'];
+        $rule = Rule::create(self::VALID);
+
+        foreach (['POST' => '/api/rules', 'PUT' => "/api/rules/$rule->rule_id"] as $method => $path) {
+            $this->call($method, $path, $form, [], [], $headers, $body)
+                ->assertStatus(422)
+                ->assertOnlyJsonValidationErrors($field);
+        }
+        $this->assertDatabaseCount(Rule::TABLE_NAME, 1);
+    }
+
+    /** Test that the API shows the text of a 2.x row that is not JSON, and does not evaluate the row. */
+    #[Test]
+    public function unreadableRowIsShownAndNotEvaluated()
+    {
+        $rule = Rule::create(['attribute' => 'subject', 'rule_type' => DayTimeRule::class]);
+        DB::table(Rule::TABLE_NAME)->update(['parameters' => '"{oops"']);
+        $this->attachToValidator($rule->rule_id);
+
+        $this->getJson("/api/rules/$rule->rule_id")->assertOk()->assertJsonPath('parameters', '{oops');
+        $this->getJson('/api/rules')->assertOk()->assertJsonPath('0.parameters', '{oops');
+        $this->validate('2026-09-07 10:00:00')->assertStatus(500);
     }
 
     /** Test that the API stores the class name as PHP declares it, whatever spelling the client uses. */

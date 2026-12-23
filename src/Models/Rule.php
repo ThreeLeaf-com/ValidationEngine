@@ -13,6 +13,7 @@ use ThreeLeaf\ValidationEngine\Casts\ClassCast;
 use ThreeLeaf\ValidationEngine\Casts\ParametersCast;
 use ThreeLeaf\ValidationEngine\Constants\ValidatorEngineConstants;
 use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
+use Throwable;
 
 /**
  * Rule model for managing validation rule configurations.
@@ -116,10 +117,34 @@ class Rule extends Model
      */
     public static function isRuleClass(mixed $class): bool
     {
-        return is_string($class)
-            && class_exists($class)
-            && is_subclass_of($class, ValidationEngineRule::class)
-            && (new ReflectionClass($class))->isInstantiable();
+        try {
+            return is_string($class)
+                && class_exists($class)
+                && is_subclass_of($class, ValidationEngineRule::class)
+                && (new ReflectionClass($class))->isInstantiable();
+        } catch (Throwable) {
+            /* PHP cannot load the class, for example because its optional parent package is not installed. */
+            return false;
+        }
+    }
+
+    /**
+     * Check that the stored row describes a rule object.
+     *
+     * A list is refused, because it has no parameter names. A rule class ignores such values, and one with defaults for
+     * every argument then accepts everything.
+     *
+     * @throws InvalidArgumentException If the type is not a concrete rule class or the parameters are not named.
+     */
+    public function assertInstantiable(): void
+    {
+        if (!self::isRuleClass($this->rule_type)) {
+            throw new InvalidArgumentException("Invalid rule type: $this->rule_type must be a concrete class that extends ValidationEngineRule.");
+        }
+
+        if (!ParametersCast::isNamed($this->parameters)) {
+            throw new InvalidArgumentException("Invalid parameters: rule $this->rule_id does not contain a JSON object.");
+        }
     }
 
     /**
@@ -130,13 +155,7 @@ class Rule extends Model
      */
     public function instantiateRule(): ValidationEngineRule
     {
-        if (!self::isRuleClass($this->rule_type)) {
-            throw new InvalidArgumentException("Invalid rule type: $this->rule_type must be a concrete class that extends ValidationEngineRule.");
-        }
-
-        if (!is_array($this->parameters)) {
-            throw new InvalidArgumentException("Invalid parameters: rule $this->rule_id does not contain a JSON object.");
-        }
+        $this->assertInstantiable();
 
         return $this->rule_type::make($this->parameters);
     }

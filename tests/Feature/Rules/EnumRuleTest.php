@@ -23,6 +23,7 @@ class EnumRuleTest extends TestCase
         $this->assertTrue($rule->isValidFor('first'));
         $this->assertFalse($rule->isValidFor('SECOND'));
         $this->assertFalse($rule->isValidFor('unknown'));
+        $this->assertTrue((new EnumRule(PureEnum::class, ['Mixed']))->isValidFor('mixed'));
     }
 
     /** Test {@link EnumRule::validate()}. */
@@ -209,4 +210,5 @@ enum PureEnum
 {
     case FIRST;
     case SECOND;
+    case Mixed;
 }

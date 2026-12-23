@@ -23,9 +23,15 @@ This file lists the changes that affect applications that install this package.
   that calls `json_decode($rule->parameters)` fails: use the array.
 - `Rule::create()` and `update()` throw `InvalidArgumentException` when
   `parameters` is a list with values, a number, or text that is not a JSON object.
+- The rules API returns `422` for a parameter name that the rule class does not have.
+  Version 2.x ignored the name.
 - `DaysOfWeekRule` throws `InvalidArgumentException` for an unknown day, and the
-  day and time rules do so for a timezone that does not exist. Before, the error
-  came later, or `TimeOfDayRule` refused every value.
+  day and time rules do so for a timezone that does not exist. A stored rule with
+  such a value stops working. In 2.x, a list with one unknown day still accepted
+  the days before it, and `TimeOfDayRule` refused every value.
+- A stored rule whose parameters are a list with values throws
+  `InvalidArgumentException`. In 2.x, a list that was encoded once was ignored, and
+  the rule used its defaults.
 - `RuleService::compileRule()` returns `null` for a class that does not extend
   `ValidationEngineRule`.
 
@@ -38,7 +44,8 @@ This file lists the changes that affect applications that install this package.
   twice. Rows that 2.x stored that way load correctly.
 - `DayOfWeekRule` and `DayTimeRule` can be built from stored parameters: the value
   of an enum case, for example `Monday`, is converted to the case.
-- `EnumRule` works with an enum that has no values.
+- `EnumRule` works with an enum that has no values, and matches a case name whatever
+  its letter case.
 - `POST /validators/validate` returns the documented `500` body for every error.
 - `POST /validator-rules` does not return an `id` that does not exist.
 - The OpenAPI schemas agree with the responses, `created_at` and `updated_at`

@@ -7,6 +7,7 @@ use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use InvalidArgumentException;
 use OpenApi\Attributes as OA;
+use ThreeLeaf\ValidationEngine\Casts\ParametersCast;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 use Throwable;
 
@@ -59,7 +60,17 @@ class RuleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'attribute' => 'required|string|max:255',
+            'attribute' => [
+                'bail',
+                'required',
+                'string',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (!mb_check_encoding($value, 'UTF-8')) {
+                        $fail('The attribute must be valid UTF-8 text.');
+                    }
+                },
+                'max:255',
+            ],
             'rule_type' => [
                 'bail',
                 'required',
@@ -75,8 +86,10 @@ class RuleRequest extends FormRequest
                 'bail',
                 'array',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    if ($value !== [] && array_is_list($value)) {
+                    if (!ParametersCast::isNamed($value)) {
                         $fail('The parameters must be a JSON object.');
+                    } elseif (json_encode($value) === false) {
+                        $fail('The parameters contain a value that JSON cannot express.');
                     }
                 },
             ],
@@ -110,8 +123,16 @@ class RuleRequest extends FormRequest
                     return;
                 }
 
+                $ruleType = $this->input('rule_type');
+                $parameters = $this->input('parameters');
+
                 try {
-                    $this->input('rule_type')::make($this->input('parameters'));
+                    $unknown = $ruleType::unknownAttributes($parameters);
+                    if ($unknown !== []) {
+                        throw new InvalidArgumentException('Unknown parameters: ' . implode(', ', $unknown) . '.');
+                    }
+
+                    $ruleType::make($parameters);
                 } catch (InvalidArgumentException $exception) {
                     $validator->errors()->add('parameters', $exception->getMessage());
                 } catch (Throwable) {
