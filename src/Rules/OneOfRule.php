@@ -55,7 +55,10 @@ class OneOfRule extends ValidationEngineRule
         }
 
         if (!$isMatched) {
-            $fail("The $attribute must be one of the allowed values: " . implode(', ', $this->allowedValues) . '.');
+            $fail("The $attribute must be one of the allowed values: " . implode(', ', array_map(
+                fn(mixed $allowedValue) => is_array($allowedValue) ? json_encode($allowedValue) : $allowedValue,
+                $this->allowedValues,
+            )) . '.');
         }
     }
 }

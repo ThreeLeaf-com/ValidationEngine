@@ -1,15 +1,15 @@
 ---
 type: Feature
 title: Rule Persistence and Instantiation
-description: How a v_rules row becomes a live rule object through ClassCast on write and instantiateRule plus the reflection-based make factory on read.
+description: How a v_rules row becomes a live rule object through ClassCast and ParametersCast, instantiateRule, and the reflection-based make factory.
 resource: src/Casts/ClassCast.php
 tags: [rules, eloquent, casts, reflection]
-timestamp: 2026-09-04T00:00:00Z
+timestamp: 2026-12-23T00:00:00Z
 ---
 
 # Schema
 
-A rule is stored as data and rebuilt as an object. Three pieces do the work. The
+A rule is stored as data and rebuilt as an object. Four pieces do the work. The
 row itself is described in [`v_rules`](/data/models/rules-table.md); the classes
 it can name are listed in [Rule Types](/features/rule-types.md); the security
 bound on that class set is
@@ -25,26 +25,47 @@ the constructor's `$classType`.
   interface, or trait.
 - `set()` rejects a value that is not an existing class, then rejects a value
   that does not extend, implement, or use `$classType`.
+- `set()` returns the class name as PHP declares it: no leading backslash, and the
+  declared letter case. PHP finds a loaded class whatever the letter case, but an
+  autoloader on a case-sensitive file system does not.
 - `get()` returns the stored string unchanged. The cast is a write-side guard,
   not a hydrator.
 
 Both rejections throw `InvalidArgumentException`.
 
-## 2. `Rule::instantiateRule()` — on read
+## 2. `ParametersCast` — the parameters column
+
+`ParametersCast` replaces the Laravel `json` cast on `Rule::$parameters`.
+
+- `set()` stores one JSON object. It accepts an array with names as keys, `null`
+  (no parameters), or a JSON-encoded object, which it does not encode again. It
+  throws `InvalidArgumentException` for a list, a number or other text.
+- An empty array is stored and serialized as `{}`. The `json` cast writes `[]`.
+- `get()` returns an array. When the column contains a JSON string that contains
+  an object, `get()` decodes it a second time.
+
+The second decode is for rows from version 2.x. The 2.x API, and the 2.x README
+example, encoded the parameters twice. Those rows load without a data migration,
+and the next save of `parameters` gives them the current encoding. Text that is
+not JSON is returned as it is. An empty array in its place is not safe: a
+`DayTimeRule` without parameters accepts every value.
+
+## 3. `Rule::instantiateRule()` — on read
 
 ```php
 public function instantiateRule(): ValidationEngineRule
 ```
 
-It re-checks `class_exists($this->rule_type)` and
-`is_subclass_of($this->rule_type, ValidationEngineRule::class)`, throws
-`InvalidArgumentException` when either fails, then calls
+It checks `rule_type` with `Rule::isRuleClass()`, which accepts only a concrete
+subclass of `ValidationEngineRule`, and checks that `parameters` has names. A list
+has none, and `make()` would ignore its values. It
+throws `InvalidArgumentException` when either check fails, then calls
 `$this->rule_type::make($this->parameters)`.
 
-The check is deliberately repeated here, because a row can reach the database
+The class check is deliberately repeated here, because a row can reach the database
 without passing through the cast — a raw insert, a seeder, or a direct query.
 
-## 3. `ValidationEngineRule::make()` — the factory
+## 4. `ValidationEngineRule::make()` — the factory
 
 `make(array $attributes): static` builds the instance by reflection:
 
@@ -60,16 +81,21 @@ The consequence worth remembering: **the JSON keys in `parameters` must match
 the constructor parameter names exactly.** Renaming a constructor parameter is a
 breaking change for every stored row that names it.
 
-`make()` passes values through untouched. It performs no type coercion, so a
-parameter typed `DayOfWeek` needs an actual enum instance, not the string
-`'Monday'`. Rule classes that accept loose input, such as `EnumRule`, do that
-conversion in their own constructors.
+JSON has no enums, so `make()` first calls `castAttributes()`. For a parameter
+whose type is a backed enum, it converts a string or an integer to the case with
+that value. `'Monday'` becomes `DayOfWeek::MONDAY`. An unknown value throws
+`InvalidArgumentException`. All other values are passed through untouched. An
+enum inside an array argument is the work of the constructor, as in `EnumRule`
+and `DaysOfWeekRule`.
+
+`make()` ignores a key that is not a constructor parameter. The API refuses such a
+key, see `unknownAttributes()`.
 
 ## A second path: `RuleService::compileRule()`
 
 `compileRule()` builds the rule through the Laravel container with
-`Container::getInstance()->makeWith($rule->rule_type, $rule->parameters)`, and
-returns `null` after logging when anything throws. It is a separate,
+`Container::getInstance()->makeWith()`, and returns `null` after logging when
+anything throws. It uses the same class check and the same enum conversion. It is a separate,
 exception-swallowing path and is not what `validateRules()` uses;
 `validateRules()` calls `instantiateRule()`.
 
@@ -87,8 +113,10 @@ $rule->instantiateRule()->isValidFor('2026-09-07');
 
 # Citations
 
-- Verified 2026-09-04 against git HEAD — `src/Casts/ClassCast.php` `get()` returns the raw value; `set()` performs both checks
-- Verified 2026-09-04 against git HEAD — `src/Models/Rule.php` `instantiateRule()` repeats the class checks before calling `make()`
+- Verified 2026-12-23 against git HEAD — `src/Casts/ClassCast.php` `get()` returns the raw value; `set()` performs both checks and returns the declared name
+- Verified 2026-12-23 against git HEAD — `src/Casts/ParametersCast.php` reads both encodings and writes one
+- Verified 2026-12-23 against git HEAD — `src/Models/Rule.php` `instantiateRule()` repeats the class check before calling `make()`
 - Verified 2026-09-04 against git HEAD — `ValidationEngineRule::make()` matches by parameter name and falls back to defaults
 - Verified 2026-09-04 against git HEAD — `src/Services/RuleService.php` `compileRule()` uses the container and returns null on failure
 - `tests/Unit/Casts/ClassCastTest.php`
+- `tests/Feature/Models/RuleTest.php`

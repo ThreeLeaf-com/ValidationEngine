@@ -3,10 +3,12 @@
 
 namespace ThreeLeaf\ValidationEngine\Rules;
 
+use BackedEnum;
 use Closure;
 use InvalidArgumentException;
 use ReflectionEnum;
 use ReflectionException;
+use TypeError;
 use UnitEnum;
 
 /**
@@ -70,7 +72,7 @@ class EnumRule extends ValidationEngineRule
         $this->allowedValues = $this->convertToEnumArray($allowedValues);
         if (count($allowedValues) > count($this->allowedValues)) {
             $allowedValuesString = implode(', ', array_map(function ($value) {
-                return (string)$value;
+                return is_scalar($value) ? (string)$value : json_encode($value);
             }, $allowedValues));
             throw new InvalidArgumentException("At least one of [$allowedValuesString] is not a valid instance of $this->enumClass.");
         }
@@ -112,13 +114,18 @@ class EnumRule extends ValidationEngineRule
         } elseif ($input instanceof $this->enumClass) {
             $convertedEnum = $input;
         } else {
-            /** @noinspection PhpUndefinedMethodInspection tryFrom is a standard enum function. */
-            $enumInstance = $this->enumClass::tryFrom($input);
+            try {
+                /* Only a backed enum has values; the cases of a pure enum have names only. */
+                $enumInstance = is_subclass_of($this->enumClass, BackedEnum::class) ? $this->enumClass::tryFrom($input) : null;
+            } catch (TypeError) {
+                /* Text for an enum with integer values can still be the name of a case. An array is never a case. */
+                $enumInstance = null;
+            }
 
             if ($enumInstance !== null) {
                 $convertedEnum = $enumInstance;
             } else {
-                $convertedEnum = $this->convertToEnumByName($input);
+                $convertedEnum = is_string($input) ? $this->convertToEnumByName($input) : null;
             }
         }
 
@@ -126,7 +133,7 @@ class EnumRule extends ValidationEngineRule
     }
 
     /**
-     * Attempts to convert a string to an enum instance by its name.
+     * Attempts to convert a string to an enum instance by its name, whatever the letter case.
      *
      * @param string $input The input string to match.
      *
@@ -135,14 +142,17 @@ class EnumRule extends ValidationEngineRule
     public function convertToEnumByName(string $input): ?UnitEnum
     {
         $result = null;
-        $input = strtoupper($input);
 
         try {
             $reflection = new ReflectionEnum($this->enumClass);
             foreach ($reflection->getCases() as $case) {
                 if ($case->getName() === $input) {
+                    /* An exact match wins over a case whose name differs only in letter case. */
                     $result = $case->getValue();
                     break;
+                }
+                if ($result === null && strcasecmp($case->getName(), $input) === 0) {
+                    $result = $case->getValue();
                 }
             }
         } catch (ReflectionException) {

@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Models;
 
-use Illuminate\Container\Container;
-use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator as LaravelValidator;
@@ -20,11 +18,7 @@ class ReadmeTest extends TestCase
 {
     use RefreshDatabase;
 
-    /**
-     * Test {@link Rule::create()}.
-     *
-     * @throws BindingResolutionException
-     */
+    /** Test {@link Rule::create()}. */
     #[Test]
     public function ruleCreate()
     {
@@ -39,10 +33,10 @@ class ReadmeTest extends TestCase
         $newRule = Rule::create([
             'attribute' => 'active_status',
             'rule_type' => EnumRule::class,
-            'parameters' => json_encode([
-                'enumClass' => 'ThreeLeaf\\ValidationEngine\\Enums\\ActiveStatus',
+            'parameters' => [
+                'enumClass' => ActiveStatus::class,
                 'allowedValues' => [ActiveStatus::ACTIVE],
-            ]),
+            ],
         ]);
 
         /* Associate the rule with the validator */
@@ -59,10 +53,9 @@ class ReadmeTest extends TestCase
         /* Extract the rule */
         $rule = $validator->rules->first->get();
 
-        /* Retrieve the rule parameters */
-        $parameters = json_decode($rule->parameters, true);
+        /* Build the rule object from the stored parameters */
         $compiledRules = [
-            $rule->attribute => [Container::getInstance()->makeWith(EnumRule::class, $parameters)],
+            $rule->attribute => [$rule->instantiateRule()],
         ];
 
         /* Serialize the value you want to validate. */

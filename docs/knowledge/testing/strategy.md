@@ -67,6 +67,9 @@ which is the point.
 generated OpenAPI document with the routes in `routes/api.php`. A new route
 without an OpenAPI attribute fails this test.
 
+`tests/Feature/OpenApi/OpenApiSchemaTest.php` compares real API responses with the
+model schemas. A field that the schema does not describe fails this test.
+
 ## Coverage
 
 `phpunit.xml` limits coverage source to `./src` and writes two reports:
@@ -100,3 +103,4 @@ There is no continuous integration workflow. The whole suite runs locally with
 - `tests/Feature/Models/ReadmeTest.php`
 - `tests/Unit/Util/GenerateOpenApiScriptTest.php`
 - `tests/Feature/OpenApi/OpenApiRoutesTest.php`
+- `tests/Feature/OpenApi/OpenApiSchemaTest.php`

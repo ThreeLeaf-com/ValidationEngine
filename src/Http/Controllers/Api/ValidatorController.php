@@ -2,7 +2,6 @@
 
 namespace ThreeLeaf\ValidationEngine\Http\Controllers\Api;
 
-use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -12,6 +11,7 @@ use ThreeLeaf\ValidationEngine\Http\Controllers\Controller;
 use ThreeLeaf\ValidationEngine\Http\Requests\ValidatorRequest;
 use ThreeLeaf\ValidationEngine\Models\Validator;
 use ThreeLeaf\ValidationEngine\Services\ValidatorService;
+use Throwable;
 
 /**
  * Controller for {@link Validator} REST APIs.
@@ -287,7 +287,7 @@ class ValidatorController extends Controller
             } else {
                 return response()->json(['success' => false], HttpCodes::HTTP_UNPROCESSABLE_ENTITY);
             }
-        } catch (Exception $exception) {
+        } catch (Throwable $exception) {
             Log::error("Validation failed: {$exception->getMessage()}");
             return response()->json(['success' => false, 'error' => 'Internal Server Error'], HttpCodes::HTTP_INTERNAL_SERVER_ERROR);
         }

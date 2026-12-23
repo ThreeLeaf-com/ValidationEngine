@@ -8,9 +8,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use OpenApi\Attributes as OA;
+use ReflectionClass;
 use ThreeLeaf\ValidationEngine\Casts\ClassCast;
+use ThreeLeaf\ValidationEngine\Casts\ParametersCast;
 use ThreeLeaf\ValidationEngine\Constants\ValidatorEngineConstants;
 use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
+use Throwable;
 
 /**
  * Rule model for managing validation rule configurations.
@@ -18,7 +21,7 @@ use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
  * @property string                      $rule_id    The unique ID of the rule
  * @property string                      $attribute  The attribute being validated, e.g., 'state' or 'date_time'
  * @property string|ValidationEngineRule $rule_type  The fully qualified class name of the rule, which must extend {@link ValidationEngineRule}
- * @property array                       $parameters JSON-encoded parameters specific to the rule type
+ * @property array                       $parameters The constructor arguments of the rule class, by parameter name
  *
  * @mixin Builder
  * @method static static create(array $attributes = []) Create a new model instance.
@@ -27,7 +30,7 @@ use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
  */
 #[OA\Schema(
     schema: 'Rule',
-    required: ['rule_id', 'attribute', 'rule_type', 'parameters'],
+    required: ['rule_id', 'attribute', 'rule_type', 'parameters', 'created_at', 'updated_at'],
     properties: [
         new OA\Property(
             property: 'rule_id',
@@ -51,11 +54,26 @@ use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
         new OA\Property(
             property: 'parameters',
             type: 'object',
-            description: 'JSON-encoded parameters specific to the rule type',
+            description: 'The constructor arguments of the rule class, by parameter name. Empty when the rule uses its defaults.',
             example: [
-                'enumClass' => '\\ThreeLeaf\\ValidationEngine\\Enums\\DayOfWeek',
+                'enumClass' => 'ThreeLeaf\\ValidationEngine\\Enums\\DayOfWeek',
                 'allowedValues' => ['Monday', 'Wednesday', 'Friday'],
             ],
+            additionalProperties: true,
+        ),
+        new OA\Property(
+            property: 'created_at',
+            type: 'string',
+            format: 'date-time',
+            description: 'The time when the rule was created',
+            example: '2026-12-23T10:35:03.000000Z',
+        ),
+        new OA\Property(
+            property: 'updated_at',
+            type: 'string',
+            format: 'date-time',
+            description: 'The time when the rule was last updated',
+            example: '2026-12-23T10:35:03.000000Z',
         ),
     ],
 )]
@@ -80,8 +98,54 @@ class Rule extends Model
 
     protected $casts = [
         'rule_type' => ClassCast::class . ':' . ValidationEngineRule::class,
-        'parameters' => 'json',
+        'parameters' => ParametersCast::class,
     ];
+
+    /** @var array<string, string> The stored values of a rule that does not set them. */
+    protected $attributes = [
+        'parameters' => '{}',
+    ];
+
+    /**
+     * Check that a value names a rule class that can be instantiated.
+     *
+     * An abstract class is refused, {@link ValidationEngineRule} included.
+     *
+     * @param mixed $class The value to check.
+     *
+     * @return bool True if the value names a concrete subclass of {@link ValidationEngineRule}.
+     */
+    public static function isRuleClass(mixed $class): bool
+    {
+        try {
+            return is_string($class)
+                && class_exists($class)
+                && is_subclass_of($class, ValidationEngineRule::class)
+                && (new ReflectionClass($class))->isInstantiable();
+        } catch (Throwable) {
+            /* PHP cannot load the class, for example because its optional parent package is not installed. */
+            return false;
+        }
+    }
+
+    /**
+     * Check that the stored row describes a rule object.
+     *
+     * A list is refused, because it has no parameter names. A rule class ignores such values, and one with defaults for
+     * every argument then accepts everything.
+     *
+     * @throws InvalidArgumentException If the type is not a concrete rule class or the parameters are not named.
+     */
+    public function assertInstantiable(): void
+    {
+        if (!self::isRuleClass($this->rule_type)) {
+            throw new InvalidArgumentException("Invalid rule type: $this->rule_type must be a concrete class that extends ValidationEngineRule.");
+        }
+
+        if (!ParametersCast::isNamed($this->parameters)) {
+            throw new InvalidArgumentException("Invalid parameters: rule $this->rule_id does not contain a JSON object.");
+        }
+    }
 
     /**
      * Instantiate the corresponding ValidationEngineRule using the stored rule_type and parameters.
@@ -91,9 +155,7 @@ class Rule extends Model
      */
     public function instantiateRule(): ValidationEngineRule
     {
-        if (!class_exists($this->rule_type) || !is_subclass_of($this->rule_type, ValidationEngineRule::class)) {
-            throw new InvalidArgumentException("Invalid rule type: $this->rule_type must extend ValidationEngineRule.");
-        }
+        $this->assertInstantiable();
 
         return $this->rule_type::make($this->parameters);
     }

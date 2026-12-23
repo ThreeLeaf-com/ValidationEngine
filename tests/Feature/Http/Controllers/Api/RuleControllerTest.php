@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Response as HttpCodes;
 use Tests\Feature\TestCase;
+use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
 use ThreeLeaf\ValidationEngine\Http\Controllers\Api\RuleController;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 use ThreeLeaf\ValidationEngine\Rules\EnumRule;
@@ -34,7 +35,7 @@ class RuleControllerTest extends TestCase
         $data = [
             'attribute' => 'status',
             'rule_type' => EnumRule::class,
-            'parameters' => json_encode(['enum_class' => 'App\\Enums\\StatusEnum']),
+            'parameters' => ['enumClass' => ActiveStatus::class],
         ];
 
         $response = $this->postJson('/api/rules', $data);
@@ -65,7 +66,7 @@ class RuleControllerTest extends TestCase
         $updatedData = [
             'attribute' => 'updated_attribute',
             'rule_type' => EnumRule::class,
-            'parameters' => json_encode(['enum_class' => 'App\\Enums\\UpdatedEnum']),
+            'parameters' => ['enumClass' => ActiveStatus::class],
         ];
 
         $response = $this->putJson("/api/rules/$rule->rule_id", $updatedData);

@@ -28,11 +28,11 @@ class RuleFactory extends Factory
     {
         return [
             'attribute' => $this->faker->randomElement(['status']),
-            'rule_type' => $this->faker->randomElement(['\ThreeLeaf\ValidationEngine\Rules\EnumRule']),
-            'parameters' => json_encode([
-                'enum_class' => '\ThreeLeaf\ValidationEngine\Enums\ActiveStatus',
-                'allowed_values' => ['Active'],
-            ]),
+            'rule_type' => $this->faker->randomElement(['ThreeLeaf\ValidationEngine\Rules\EnumRule']),
+            'parameters' => [
+                'enumClass' => 'ThreeLeaf\ValidationEngine\Enums\ActiveStatus',
+                'allowedValues' => ['Active'],
+            ],
         ];
     }
 }

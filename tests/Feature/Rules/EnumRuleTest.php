@@ -14,6 +14,40 @@ use ThreeLeaf\ValidationEngine\Rules\EnumRule;
 /** Test {@link EnumRule}. */
 class EnumRuleTest extends TestCase
 {
+    /** Test that an enum without values matches the names of its cases. */
+    #[Test]
+    public function pureEnumMatchesNames()
+    {
+        $rule = new EnumRule(PureEnum::class, ['FIRST']);
+
+        $this->assertTrue($rule->isValidFor('first'));
+        $this->assertFalse($rule->isValidFor('SECOND'));
+        $this->assertFalse($rule->isValidFor('unknown'));
+        $this->assertTrue((new EnumRule(PureEnum::class, ['Mixed']))->isValidFor('mixed'));
+    }
+
+    /** Test that an enum with integer values accepts values and names, and refuses other text. */
+    #[Test]
+    public function integerEnumMatchesValuesAndNames()
+    {
+        $rule = new EnumRule(IntegerEnum::class, ['ONE']);
+
+        $this->assertTrue($rule->isValidFor(1));
+        $this->assertTrue($rule->isValidFor('ONE'));
+        $this->assertFalse($rule->isValidFor(2));
+        $this->assertFalse($rule->isValidFor('text'));
+    }
+
+    /** Test that an exact case name wins over a name that differs only in letter case. */
+    #[Test]
+    public function exactNameWins()
+    {
+        $rule = new EnumRule(SimilarNames::class, ['FOO']);
+
+        $this->assertTrue($rule->isValidFor('b'));
+        $this->assertFalse($rule->isValidFor('a'));
+    }
+
     /** Test {@link EnumRule::validate()}. */
     #[Test]
     public function validate()
@@ -191,4 +225,26 @@ class EnumRuleTest extends TestCase
 class InvalidEnum
 {
     // No parse method
+}
+
+/** An enum whose cases have no values. */
+enum PureEnum
+{
+    case FIRST;
+    case SECOND;
+    case Mixed;
+}
+
+/** An enum with two names that differ only in letter case. */
+enum SimilarNames: string
+{
+    case Foo = 'a';
+    case FOO = 'b';
+}
+
+/** An enum with integer values. */
+enum IntegerEnum: int
+{
+    case ONE = 1;
+    case TWO = 2;
 }

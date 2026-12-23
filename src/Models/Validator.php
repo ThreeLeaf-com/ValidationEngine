@@ -30,7 +30,7 @@ use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
  */
 #[OA\Schema(
     schema: 'Validator',
-    required: ['validator_id', 'name'],
+    required: ['validator_id', 'name', 'created_at', 'updated_at'],
     properties: [
         new OA\Property(
             property: 'validator_id',
@@ -69,6 +69,20 @@ use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
             property: 'active_status',
             ref: '#/components/schemas/ActiveStatus',
             description: 'The active status of the validator, indicating whether it is active or inactive.',
+        ),
+        new OA\Property(
+            property: 'created_at',
+            type: 'string',
+            format: 'date-time',
+            description: 'The time when the validator was created',
+            example: '2026-12-23T10:35:03.000000Z',
+        ),
+        new OA\Property(
+            property: 'updated_at',
+            type: 'string',
+            format: 'date-time',
+            description: 'The time when the validator was last updated',
+            example: '2026-12-23T10:35:03.000000Z',
         ),
     ],
 )]

@@ -47,7 +47,6 @@ php artisan migrate
 To create a new validator and associate rules with it, use the `Validator` and `Rule` models:
 
 ```php
-use Illuminate\Container\Container;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator as LaravelValidator;
@@ -69,10 +68,10 @@ $newValidator = Validator::create([
 $newRule = Rule::create([
     'attribute' => 'active_status',
     'rule_type' => EnumRule::class,
-    'parameters' => json_encode([
-        'enumClass' => 'ThreeLeaf\\ValidationEngine\\Enums\\ActiveStatus',
+    'parameters' => [
+        'enumClass' => ActiveStatus::class,
         'allowedValues' => [ActiveStatus::ACTIVE],
-    ]),
+    ],
 ]);
 
 /* Associate the rule with the validator */
@@ -89,10 +88,9 @@ $validator = Validator::where('name', 'StateAndTimeValidator')->first();
 /* Extract the rule */
 $rule = $validator->rules->first->get();
 
-/* Retrieve the rule parameters */
-$parameters = json_decode($rule->parameters, true);
+/* Build the rule object from the stored parameters */
 $compiledRules = [
-    $rule->attribute => [Container::getInstance()->makeWith(EnumRule::class, $parameters)],
+    $rule->attribute => [$rule->instantiateRule()],
 ];
 
 /* Serialize the value you want to validate. */

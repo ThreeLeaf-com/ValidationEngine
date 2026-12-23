@@ -5,13 +5,21 @@ namespace Tests\Feature\Models;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator as LaravelValidator;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\TestCase;
 use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
 use ThreeLeaf\ValidationEngine\Enums\DayOfWeek;
 use ThreeLeaf\ValidationEngine\Models\Rule;
+use ThreeLeaf\ValidationEngine\Rules\DayTimeRule;
 use ThreeLeaf\ValidationEngine\Rules\EnumRule;
+use ThreeLeaf\ValidationEngine\Rules\OneOfRule;
+use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
+use ThreeLeaf\ValidationEngine\Services\RuleService;
 
 /** Test {@link Rule}. */
 class RuleTest extends TestCase
@@ -25,7 +33,7 @@ class RuleTest extends TestCase
         $rule = Rule::create([
             'attribute' => 'status',
             'rule_type' => EnumRule::class,
-            'parameters' => json_encode(['enum_class' => 'ThreeLeaf\\ValidationEngine\\Enums\\ActiveStatus']),
+            'parameters' => ['enumClass' => ActiveStatus::class],
         ]);
 
         $this->assertDatabaseHas('v_rules', [
@@ -36,7 +44,7 @@ class RuleTest extends TestCase
 
         $this->assertEquals('status', $rule->attribute);
         $this->assertEquals(EnumRule::class, $rule->rule_type);
-        $this->assertJson($rule->parameters);
+        $this->assertSame(['enumClass' => ActiveStatus::class], $rule->parameters);
     }
 
     /**
@@ -51,18 +59,17 @@ class RuleTest extends TestCase
         $rule = Rule::create([
             'attribute' => 'active_status',
             'rule_type' => EnumRule::class,
-            'parameters' => json_encode([
-                'enumClass' => 'ThreeLeaf\\ValidationEngine\\Enums\\ActiveStatus',
+            'parameters' => [
+                'enumClass' => ActiveStatus::class,
                 'allowedValues' => [ActiveStatus::ACTIVE],
-            ]),
+            ],
         ]);
 
         // Assume that we have a method to compile validation rules from the database.
-        $parameters = json_decode($rule->parameters, true);
 
         // Use the dynamically retrieved parameters to compile the validation rules.
         $compiledRules = [
-            $rule->attribute => [Container::getInstance()->makeWith(EnumRule::class, $parameters)],
+            $rule->attribute => [Container::getInstance()->makeWith(EnumRule::class, $rule->parameters)],
         ];
 
         // Validate with a valid value.
@@ -86,17 +93,17 @@ class RuleTest extends TestCase
         $rule = Rule::create([
             'attribute' => 'active_status',
             'rule_type' => EnumRule::class,
-            'parameters' => json_encode(['enum_class' => 'ThreeLeaf\ValidationEngine\Enums\ActiveStatus']),
+            'parameters' => ['enumClass' => ActiveStatus::class],
         ]);
 
         // Update the rule's parameters.
         $rule->update([
-            'parameters' => json_encode(['enum_class' => 'ThreeLeaf\ValidationEngine\Enums\AnotherStatus']),
+            'parameters' => ['enumClass' => DayOfWeek::class],
         ]);
 
         $this->assertDatabaseHas('v_rules', [
             'rule_id' => $rule->rule_id,
-            'parameters' => "\"{\\\"enum_class\\\":\\\"ThreeLeaf\\\\\\\\ValidationEngine\\\\\\\\Enums\\\\\\\\AnotherStatus\\\"}\"",
+            'parameters' => '{"enumClass":"ThreeLeaf\\\\ValidationEngine\\\\Enums\\\\DayOfWeek"}',
         ]);
     }
 
@@ -107,7 +114,7 @@ class RuleTest extends TestCase
         $rule = Rule::create([
             'attribute' => 'active_status',
             'rule_type' => EnumRule::class,
-            'parameters' => json_encode(['enum_class' => 'ThreeLeaf\\ValidationEngine\\Enums\\ActiveStatus']),
+            'parameters' => ['enumClass' => ActiveStatus::class],
         ]);
 
         $ruleId = $rule->rule_id;
@@ -138,5 +145,202 @@ class RuleTest extends TestCase
         $this->assertInstanceOf(EnumRule::class, $validationRule);
         $this->assertSame(DayOfWeek::class, $validationRule->enumClass);
         $this->assertSame([DayOfWeek::MONDAY, DayOfWeek::WEDNESDAY, DayOfWeek::FRIDAY], $validationRule->allowedValues);
+    }
+
+    /**
+     * Rows that version 2.x stored, and the parameters that they contain.
+     *
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function storedParameters(): array
+    {
+        $parameters = ['enumClass' => DayOfWeek::class, 'allowedValues' => ['Monday']];
+
+        return [
+            'encoded once' => [json_encode($parameters), $parameters],
+            'encoded twice' => [json_encode(json_encode($parameters)), $parameters],
+        ];
+    }
+
+    /**
+     * Test that a row from version 2.x loads, and that a save gives it the current encoding.
+     *
+     * @param string               $stored     The content of the column.
+     * @param array<string, mixed> $parameters The expected parameters.
+     */
+    #[Test]
+    #[DataProvider('storedParameters')]
+    public function rowFromVersion2Loads(string $stored, array $parameters)
+    {
+        $rule = $this->storeRow($stored);
+
+        $this->assertSame($parameters, $rule->parameters);
+        $this->assertSame($parameters, $rule->toArray()['parameters']);
+        $this->assertTrue($rule->instantiateRule()->isValidFor('Monday'));
+        $this->assertFalse($rule->instantiateRule()->isValidFor('Tuesday'));
+
+        $rule->update(['parameters' => $rule->parameters]);
+        $this->assertSame(json_encode($parameters), DB::table(Rule::TABLE_NAME)->sole()->parameters);
+    }
+
+    /** Test that an empty list from version 2.x, encoded once or twice, means no parameters. */
+    #[Test]
+    public function emptyListFromVersion2Loads()
+    {
+        foreach (['[]', '"[]"'] as $stored) {
+            $rule = $this->storeRow($stored, DayTimeRule::class);
+
+            $this->assertSame([], $rule->parameters);
+            $this->assertStringContainsString('"parameters":{}', $rule->toJson());
+            $this->assertTrue($rule->instantiateRule()->isValidFor('2026-09-07 10:00:00'));
+        }
+    }
+
+    /**
+     * Stored JSON without named parameters, and the value that the model shows.
+     *
+     * @return array<string, array{string, mixed}>
+     */
+    public static function unusableParameters(): array
+    {
+        return [
+            'text' => ['"{oops"', '{oops'],
+            'a list' => ['["Monday"]', ['Monday']],
+            'a list encoded twice' => ['"[\\"Monday\\"]"', ['Monday']],
+            'a number' => ['5', 5],
+            'null' => ['null', null],
+        ];
+    }
+
+    /**
+     * Test that a row without an object is visible, but is not evaluated with the default arguments.
+     *
+     * @param string $stored The content of the column.
+     * @param mixed  $shown  The value that the model shows.
+     */
+    #[Test]
+    #[DataProvider('unusableParameters')]
+    public function rowWithoutAnObjectIsNotInstantiated(string $stored, mixed $shown)
+    {
+        $rule = $this->storeRow($stored, DayTimeRule::class);
+
+        $this->assertSame($shown, $rule->toArray()['parameters']);
+        $this->assertNull(app(RuleService::class)->compileRule($rule));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("rule $rule->rule_id does not contain a JSON object");
+        $rule->instantiateRule();
+    }
+
+    /** Test that a JSON-encoded string, which the 2.x documentation used, is stored as one object. */
+    #[Test]
+    public function encodedStringIsStoredOnce()
+    {
+        Rule::create([
+            'attribute' => 'day',
+            'rule_type' => EnumRule::class,
+            'parameters' => json_encode(['enumClass' => 'Example']),
+        ]);
+
+        $this->assertSame('{"enumClass":"Example"}', DB::table(Rule::TABLE_NAME)->sole()->parameters);
+    }
+
+    /** Test that a whole number with a decimal point keeps its type, because the list rules compare types. */
+    #[Test]
+    public function decimalNumberKeepsItsType()
+    {
+        $rule = Rule::create([
+            'attribute' => 'rate',
+            'rule_type' => OneOfRule::class,
+            'parameters' => ['allowedValues' => [1.0]],
+        ])->fresh();
+
+        $this->assertTrue($rule->instantiateRule()->isValidFor(1.0));
+    }
+
+    /** Test that a rule without parameters stores an empty object. */
+    #[Test]
+    public function parametersAreOptional()
+    {
+        $rule = Rule::create(['attribute' => 'day', 'rule_type' => DayTimeRule::class]);
+        $this->assertSame([], $rule->parameters);
+        $this->assertSame('{}', DB::table(Rule::TABLE_NAME)->sole()->parameters);
+
+        $rule->update(['parameters' => null]);
+        $this->assertSame('{}', DB::table(Rule::TABLE_NAME)->sole()->parameters);
+    }
+
+    /**
+     * Values that are not named parameters.
+     *
+     * @return array<string, array{mixed}>
+     */
+    public static function invalidParameters(): array
+    {
+        return ['a list' => [['Monday']], 'text' => ['{oops'], 'an encoded list' => ['["Monday"]'], 'a number' => [5]];
+    }
+
+    /**
+     * Test that a value without parameter names is refused.
+     *
+     * @param mixed $parameters The value.
+     */
+    #[Test]
+    #[DataProvider('invalidParameters')]
+    public function invalidParametersAreRefused(mixed $parameters)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The parameters must be a JSON object');
+
+        new Rule(['parameters' => $parameters]);
+    }
+
+    /** Test that a rule loaded without its parameters is not evaluated with the default arguments. */
+    #[Test]
+    public function partlyLoadedRuleIsNotInstantiated()
+    {
+        $this->storeRow('{"startTime":"23:00"}', DayTimeRule::class);
+        $rule = Rule::select('rule_id', 'attribute', 'rule_type')->sole();
+
+        $this->expectException(InvalidArgumentException::class);
+        $rule->instantiateRule();
+    }
+
+    /** Test {@link Rule::instantiateRule()} with a row that names the abstract base class. */
+    #[Test]
+    public function abstractRuleIsNotInstantiated()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must be a concrete class');
+
+        $this->storeRow('{}', ValidationEngineRule::class)->instantiateRule();
+    }
+
+    /** Test that the factory makes a rule that can be evaluated. */
+    #[Test]
+    public function factoryMakesAValidRule()
+    {
+        $this->assertTrue(Rule::factory()->create()->instantiateRule()->isValidFor('Active'));
+    }
+
+    /**
+     * Insert a row without the model, so that the casts do not change it.
+     *
+     * @param string $parameters The content of the column.
+     * @param string $ruleType   The rule class.
+     *
+     * @return Rule The rule as the model loads it.
+     */
+    private function storeRow(string $parameters, string $ruleType = EnumRule::class): Rule
+    {
+        $ruleId = Str::uuid()->toString();
+        DB::table(Rule::TABLE_NAME)->insert([
+            'rule_id' => $ruleId,
+            'attribute' => 'day',
+            'rule_type' => $ruleType,
+            'parameters' => $parameters,
+        ]);
+
+        return Rule::find($ruleId);
     }
 }

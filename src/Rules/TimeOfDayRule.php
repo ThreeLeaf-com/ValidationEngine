@@ -4,6 +4,7 @@ namespace ThreeLeaf\ValidationEngine\Rules;
 
 use Carbon\Carbon;
 use Closure;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -27,12 +28,14 @@ class TimeOfDayRule extends ValidationEngineRule
      * @param string|null $startTime The start time in HH:MM format, defaults to '00:00'
      * @param string|null $endTime   The end time in HH:MM format, defaults to '23:59'
      * @param string|null $timezone  The timezone to be used for validation, defaults to 'UTC'
+     *
+     * @throws InvalidArgumentException If the timezone does not exist.
      */
     public function __construct(?string $startTime = null, ?string $endTime = null, ?string $timezone = null)
     {
         $this->startTime = $startTime === null || trim($startTime) === '' ? '00:00' : $startTime;
         $this->endTime = $endTime === null || trim($endTime) === '' ? '23:59' : $endTime;
-        $this->timezone = $timezone === null || trim($timezone) === '' ? 'UTC' : $timezone;
+        $this->timezone = $timezone === null || trim($timezone) === '' ? 'UTC' : self::requireTimezone($timezone);
     }
 
     /**

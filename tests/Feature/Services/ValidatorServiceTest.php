@@ -35,7 +35,7 @@ class ValidatorServiceTest extends TestCase
             'rule_id' => 'rule-uuid',
             'attribute' => 'name',
             'rule_type' => DayTimeRule::class,
-            'parameters' => json_encode([]),
+            'parameters' => [],
         ]);
 
         ValidatorRule::create([
@@ -73,7 +73,7 @@ class ValidatorServiceTest extends TestCase
             'rule_id' => 'rule-uuid',
             'attribute' => 'name',
             'rule_type' => DayTimeRule::class,
-            'parameters' => json_encode([]),
+            'parameters' => [],
         ]);
 
         ValidatorRule::create([
