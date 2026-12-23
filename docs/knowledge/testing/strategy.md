@@ -4,7 +4,7 @@ title: Testing Strategy
 description: PHPUnit with Orchestra Testbench, two suites, an in-memory SQLite database with foreign keys enabled, and clover plus HTML coverage into target/.
 resource: phpunit.xml
 tags: [testing, phpunit, testbench, sqlite, coverage]
-timestamp: 2026-11-07T00:00:00Z
+timestamp: 2026-12-23T00:00:00Z
 ---
 
 # Schema
@@ -12,7 +12,7 @@ timestamp: 2026-11-07T00:00:00Z
 ## Frameworks
 
 - PHPUnit `^11.0`
-- Orchestra Testbench `^10.0` — boots a Laravel application around the package
+- Orchestra Testbench `^11.0` (Laravel 13) — boots a Laravel application around the package
 
 Testbench is what makes a package testable without a host application. Note that
 the project `agents/.agent-config.json` metadata names Pest and Laravel Dusk;
@@ -91,7 +91,7 @@ There is no continuous integration workflow. The whole suite runs locally with
 
 - Verified 2026-09-04 against git HEAD — `phpunit.xml` suites, source include, and both coverage reports
 - Verified 2026-09-04 against git HEAD — `tests/Feature/TestCase.php` registers routes and enables SQLite foreign keys
-- Verified 2026-09-04 against git HEAD — `composer.json` requires phpunit ^11.0 and testbench ^10.0, and lists no Pest or Dusk dependency
+- Verified 2026-12-23 against git HEAD — `composer.json` requires phpunit ^11.0 and testbench ^11.0, and lists no Pest or Dusk dependency
 - Verified 2026-11-07 against git HEAD — no `.github/workflows/` directory exists
 - `tests/Feature/Models/ReadmeTest.php`
 - `tests/Unit/Util/GenerateOpenApiScriptTest.php`

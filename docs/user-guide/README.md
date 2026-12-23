@@ -10,9 +10,15 @@ operations tasks, see the [DevOps Guide](../devops/README.md).
 
 ## Requirements
 
-- PHP 8.2 or later
+- PHP 8.3.38 or later in the 8.3 series, 8.4.29 or later in the 8.4 series,
+  8.5.14 or later in the 8.5 series, or 8.6.1 or later
 - The `pdo` extension
-- Laravel 12
+- Laravel 13
+
+Composer refuses an install on an older PHP release, because the older releases
+do not have the [PHP security fixes of 17 December 2026](https://www.php.net/archive/2026.php#2026-12-17-1).
+Composer does not check the Laravel version: the package is tested on Laravel 13
+only, and Laravel 12 is not supported.
 
 ## Install
 
