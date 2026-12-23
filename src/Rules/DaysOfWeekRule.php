@@ -36,8 +36,11 @@ class DaysOfWeekRule extends ValidationEngineRule
     {
         $days = [];
         foreach ($daysOfWeek as $dayOfWeek) {
-            $days[] = $dayOfWeek instanceof DayOfWeek ? $dayOfWeek : DayOfWeek::tryFrom($dayOfWeek)
-                ?? throw new InvalidArgumentException("The day of the week '$dayOfWeek' is not valid.");
+            $day = is_string($dayOfWeek) ? DayOfWeek::tryFrom($dayOfWeek) : $dayOfWeek;
+            if (!$day instanceof DayOfWeek) {
+                throw new InvalidArgumentException('The day of the week ' . json_encode($dayOfWeek) . ' is not valid.');
+            }
+            $days[] = $day;
         }
         $this->daysOfWeek = $days;
         $this->timezone = self::requireTimezone($timezone);

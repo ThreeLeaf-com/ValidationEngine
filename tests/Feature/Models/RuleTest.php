@@ -295,6 +295,17 @@ class RuleTest extends TestCase
         new Rule(['parameters' => $parameters]);
     }
 
+    /** Test that a rule loaded without its parameters is not evaluated with the default arguments. */
+    #[Test]
+    public function partlyLoadedRuleIsNotInstantiated()
+    {
+        $this->storeRow('{"startTime":"23:00"}', DayTimeRule::class);
+        $rule = Rule::select('rule_id', 'attribute', 'rule_type')->sole();
+
+        $this->expectException(InvalidArgumentException::class);
+        $rule->instantiateRule();
+    }
+
     /** Test {@link Rule::instantiateRule()} with a row that names the abstract base class. */
     #[Test]
     public function abstractRuleIsNotInstantiated()

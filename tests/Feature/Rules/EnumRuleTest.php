@@ -26,6 +26,16 @@ class EnumRuleTest extends TestCase
         $this->assertTrue((new EnumRule(PureEnum::class, ['Mixed']))->isValidFor('mixed'));
     }
 
+    /** Test that an exact case name wins over a name that differs only in letter case. */
+    #[Test]
+    public function exactNameWins()
+    {
+        $rule = new EnumRule(SimilarNames::class, ['FOO']);
+
+        $this->assertTrue($rule->isValidFor('b'));
+        $this->assertFalse($rule->isValidFor('a'));
+    }
+
     /** Test {@link EnumRule::validate()}. */
     #[Test]
     public function validate()
@@ -211,4 +221,11 @@ enum PureEnum
     case FIRST;
     case SECOND;
     case Mixed;
+}
+
+/** An enum with two names that differ only in letter case. */
+enum SimilarNames: string
+{
+    case Foo = 'a';
+    case FOO = 'b';
 }

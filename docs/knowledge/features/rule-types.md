@@ -51,7 +51,8 @@ Checks that a value is a case of `$enumClass` and is in `$allowedValues`. When
 `InvalidArgumentException` when `$enumClass` is not an enum, or when an entry in
 `$allowedValues` does not resolve to a case of it.
 
-`EnumRule` accepts a case, a backing value, or a case **name**, and converts
+`EnumRule` accepts a case, a backing value, or a case **name** in any letter case,
+and converts
 through `convertToEnum()` and `convertToEnumByName()`.
 
 ### Days and timezones

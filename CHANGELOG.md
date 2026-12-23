@@ -32,6 +32,12 @@ This file lists the changes that affect applications that install this package.
 - A stored rule whose parameters are a list with values throws
   `InvalidArgumentException`. In 2.x, a list that was encoded once was ignored, and
   the rule used its defaults.
+- `EnumRule` matches a case name whatever its letter case. Version 2.x matched only
+  names in upper case, so a stored rule for `case Hearts = 'H'` now also accepts
+  `hearts`.
+- A rule class of your application with its own `make()` that takes other names than
+  the constructor must override `unknownAttributes()`. Otherwise the API refuses
+  those names.
 - `RuleService::compileRule()` returns `null` for a class that does not extend
   `ValidationEngineRule`.
 
@@ -44,8 +50,7 @@ This file lists the changes that affect applications that install this package.
   twice. Rows that 2.x stored that way load correctly.
 - `DayOfWeekRule` and `DayTimeRule` can be built from stored parameters: the value
   of an enum case, for example `Monday`, is converted to the case.
-- `EnumRule` works with an enum that has no values, and matches a case name whatever
-  its letter case.
+- `EnumRule` works with an enum that has no values.
 - `POST /validators/validate` returns the documented `500` body for every error.
 - `POST /validator-rules` does not return an `id` that does not exist.
 - The OpenAPI schemas agree with the responses, `created_at` and `updated_at`

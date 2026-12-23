@@ -37,7 +37,8 @@ class ParametersCast implements CastsAttributes, SerializesCastableAttributes
      */
     public function get(Model $model, string $key, mixed $value, array $attributes): mixed
     {
-        $parameters = $value === null ? [] : self::decode($value);
+        /* Null means that the query did not select the column, which does not accept null. That is not an empty object. */
+        $parameters = $value === null ? null : self::decode($value);
 
         if (is_string($parameters)) {
             /* A row from version 2.x. */

@@ -47,6 +47,7 @@ class RuleInputTest extends TestCase
         $enum = ['enumClass' => ActiveStatus::class];
 
         return [
+            'attribute is too long' => [['attribute' => str_repeat('a', 256)], 'attribute'],
             'rule_type is not a class' => [['rule_type' => 'nope'], 'rule_type'],
             'rule_type is a class that is not a rule' => [['rule_type' => stdClass::class], 'rule_type'],
             'rule_type is a model' => [['rule_type' => Rule::class], 'rule_type'],
@@ -83,6 +84,10 @@ class RuleInputTest extends TestCase
             ],
             'one of the days does not exist' => [
                 ['rule_type' => DaysOfWeekRule::class, 'parameters' => ['daysOfWeek' => ['Monday', 'Someday']]],
+                'parameters',
+            ],
+            'one of the days is a number' => [
+                ['rule_type' => DaysOfWeekRule::class, 'parameters' => ['daysOfWeek' => [1]]],
                 'parameters',
             ],
             'the timezone of a day does not exist' => [
@@ -352,7 +357,7 @@ class RuleInputTest extends TestCase
     #[Test]
     public function errorDuringEvaluationGivesTheDocumentedBody()
     {
-        $this->attachToValidator(Rule::create(self::VALID)->rule_id, 'status');
+        $this->attachToValidator(Rule::create(self::VALID)->rule_id);
 
         $this->validate(['not', 'a', 'string'], 'status')
             ->assertStatus(500)

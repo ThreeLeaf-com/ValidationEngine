@@ -140,9 +140,13 @@ class EnumRule extends ValidationEngineRule
         try {
             $reflection = new ReflectionEnum($this->enumClass);
             foreach ($reflection->getCases() as $case) {
-                if (strcasecmp($case->getName(), $input) === 0) {
+                if ($case->getName() === $input) {
+                    /* An exact match wins over a case whose name differs only in letter case. */
                     $result = $case->getValue();
                     break;
+                }
+                if ($result === null && strcasecmp($case->getName(), $input) === 0) {
+                    $result = $case->getValue();
                 }
             }
         } catch (ReflectionException) {
