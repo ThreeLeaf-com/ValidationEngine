@@ -170,21 +170,30 @@ overrides `make()` and takes other names, override `unknownAttributes()` too.
 
 ## Optional HTTP API
 
-The package ships a CRUD API in `routes/api.php`, but **does not register it**.
-Include it yourself if you want it, and put it behind authentication:
+The package contains a CRUD API. It is **off** by default. To use it, publish the
+configuration:
+
+```bash
+php artisan vendor:publish --tag=validation-engine-config
+```
+
+Then turn the routes on in `config/validation-engine.php`, and name the middleware that
+protects them:
 
 ```php
-Route::middleware(['api', 'auth:sanctum', 'can:manage-validation'])
-    ->prefix('api')
-    ->group(base_path('vendor/threeleaf/validation-engine/routes/api.php'));
+'routes' => [
+    'enabled' => true,
+    'prefix' => 'api',
+    'middleware' => ['api', 'auth:sanctum', 'can:manage-validation'],
+],
 ```
 
 `manage-validation` is an example ability. Define it with `Gate::define()` or a
 policy in your own application; until you do, `can:` denies every request.
 
-These routes give full read and write access to your validation rules. Do not
-expose them unauthenticated. See
-[Route Protection](../knowledge/security/route-protection.md) and the
+These routes give full read and write access to your validation rules. The application
+does not start when they are on and `middleware` is empty or contains only `api`, `web`
+or `throttle`. See [Route Protection](../knowledge/security/route-protection.md) and the
 [API reference](../knowledge/api/index.md).
 
 ## License

@@ -54,7 +54,18 @@ abstract class TestCase extends OrchestraTestCase
             'prefix' => '',
         ]);
 
-        /* Turn on the API with middleware that allows every request. RouteProtectionTest covers the protection. */
+        $this->setUpRoutes($app);
+    }
+
+    /**
+     * Turn on the API with middleware that allows every request. RouteProtectionTest covers the protection.
+     *
+     * @param Application $app
+     *
+     * @return void
+     */
+    protected function setUpRoutes($app): void
+    {
         $app['config']->set('validation-engine.routes', [
             'enabled' => true,
             'middleware' => ['api', AllowEveryRequest::class],

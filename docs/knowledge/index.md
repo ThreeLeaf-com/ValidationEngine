@@ -19,7 +19,7 @@ operations layer is [../devops/README.md](../devops/README.md).
 # Security
 
 - [Security Overview](security/index.md) - Index of the security concepts below
-- [Route Protection Is the Host Application's Duty](security/route-protection.md) - The package registers no authentication or authorization middleware
+- [Route Protection](security/route-protection.md) - The API is off by default, and the host application names the middleware that protects it
 - [Rule Class Instantiation From Stored Data](security/rule-class-instantiation.md) - `rule_type` names a class that the engine instantiates; the two checks that bound it
 
 # Data

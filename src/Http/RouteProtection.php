@@ -2,15 +2,45 @@
 
 namespace ThreeLeaf\ValidationEngine\Http;
 
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Middleware\HandleCors;
+use Illuminate\Http\Middleware\SetCacheHeaders;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use LogicException;
 
 /** Refuses to register the API routes without middleware that can protect them. */
 class RouteProtection
 {
-    /** @var string[] The names of common middleware that does not check who sends the request. */
-    private const UNPROTECTED = ['', 'api', 'web', 'throttle', SubstituteBindings::class];
+    /** @var string[] Laravel middleware that does not check who sends the request. */
+    private const UNPROTECTED = [
+        '',
+        'api',
+        'web',
+        'guest',
+        'throttle',
+        'bindings',
+        'cache.headers',
+        'precognitive',
+        AddQueuedCookiesToResponse::class,
+        EncryptCookies::class,
+        HandleCors::class,
+        HandlePrecognitiveRequests::class,
+        PreventRequestForgery::class,
+        RedirectIfAuthenticated::class,
+        SetCacheHeaders::class,
+        ShareErrorsFromSession::class,
+        StartSession::class,
+        SubstituteBindings::class,
+        ThrottleRequests::class,
+    ];
 
     /**
      * Check that the route group that is open now has middleware that can protect the routes.
@@ -25,10 +55,11 @@ class RouteProtection
     public static function assertProtected(Router $router): void
     {
         $groups = $router->getGroupStack();
+        $group = end($groups) ?: [];
+        $middleware = array_filter((array)($group['middleware'] ?? []), is_string(...));
 
-        foreach ((array)(end($groups)['middleware'] ?? []) as $middleware) {
-            $name = is_string($middleware) ? trim(explode(':', $middleware, 2)[0]) : '';
-            if (!in_array($name, self::UNPROTECTED, true)) {
+        foreach (array_diff($middleware, (array)($group['excluded_middleware'] ?? [])) as $name) {
+            if (self::canProtect(ltrim(trim(explode(':', $name, 2)[0]), '\\'))) {
                 return;
             }
         }
@@ -39,5 +70,23 @@ class RouteProtection
             . "['api', 'auth:sanctum', 'can:manage-validation'], or set validation-engine.routes.enabled to false. "
             . 'If your application includes routes/api.php itself, add the middleware to that route group.'
         );
+    }
+
+    /**
+     * Tell whether a middleware can check who sends the request.
+     *
+     * @param string $name The alias, group or class name, without parameters.
+     *
+     * @return bool False for the known middleware that does not, and for its subclasses.
+     */
+    private static function canProtect(string $name): bool
+    {
+        foreach (self::UNPROTECTED as $unprotected) {
+            if ($name === $unprotected || is_subclass_of($name, $unprotected)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

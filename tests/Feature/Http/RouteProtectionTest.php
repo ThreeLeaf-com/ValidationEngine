@@ -6,6 +6,9 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use LogicException;
@@ -36,6 +39,7 @@ class RouteProtectionTest extends TestCase
     #[Test]
     public function defaultInstallRegistersNoRoutes()
     {
+        $this->assertSame(['enabled' => false, 'prefix' => 'api', 'middleware' => []], config('validation-engine.routes'));
         $this->assertSame([], $this->packageRoutes());
         $this->getJson('/api/rules')->assertNotFound();
         $this->postJson('/api/validators', ['name' => 'Open'])->assertNotFound();
@@ -91,7 +95,12 @@ class RouteProtectionTest extends TestCase
             'api group' => [['middleware' => 'api']],
             'web group' => [['middleware' => ['web']]],
             'rate limit' => [['middleware' => ['api', 'throttle:60,1']]],
+            'rate limit class' => [['middleware' => ['api', ThrottleRequests::with(60, 1)]]],
+            'rate limit subclass' => [['middleware' => [ThrottleRequestsWithRedis::class]]],
+            'guests only' => [['middleware' => ['api', 'guest']]],
+            'session' => [['middleware' => [StartSession::class]]],
             'bindings' => [['middleware' => [SubstituteBindings::class]]],
+            'bindings with a leading backslash' => [['middleware' => ['\\' . SubstituteBindings::class]]],
         ];
     }
 
@@ -122,6 +131,44 @@ class RouteProtectionTest extends TestCase
 
         $this->getJson('/admin/rules')->assertUnauthorized();
         $this->actingAs($this->user(1))->getJson('/admin/rules')->assertOk();
+    }
+
+    /** Test that middleware which the group excludes again does not count. */
+    #[Test]
+    public function excludedMiddlewareDoesNotProtect()
+    {
+        $this->expectException(LogicException::class);
+
+        Route::middleware(['api', 'auth'])->withoutMiddleware('auth')->prefix('api')->group(self::ROUTE_FILE);
+    }
+
+    /** Test that a group entry without a name does not count. */
+    #[Test]
+    public function middlewareWithoutNameDoesNotProtect()
+    {
+        $this->expectException(LogicException::class);
+
+        Route::group(['middleware' => [null]], self::ROUTE_FILE);
+    }
+
+    /** Test that protection from the inner route group counts. */
+    #[Test]
+    public function innerGroupProtects()
+    {
+        Route::middleware('api')->group(fn() => Route::middleware('auth')->prefix('api')->group(self::ROUTE_FILE));
+
+        $this->getJson('/api/rules')->assertUnauthorized();
+    }
+
+    /** Test that the package adds no routes to a route cache. */
+    #[Test]
+    public function cachedRoutesAreNotRegisteredAgain()
+    {
+        $this->app->instance('routes.cached', true);
+
+        $this->bootPackage(['enabled' => true, 'middleware' => self::PROTECTED]);
+
+        $this->assertSame([], $this->packageRoutes());
     }
 
     /** Test that protection from an outer route group counts. */
@@ -245,11 +292,8 @@ class RouteProtectionTest extends TestCase
     }
 
     /** Leave the package configuration at its defaults. */
-    protected function getEnvironmentSetUp($app): void
+    protected function setUpRoutes($app): void
     {
-        parent::getEnvironmentSetUp($app);
-
-        $app['config']->offsetUnset('validation-engine');
     }
 
     /** Turn on the routes for users with the ability <code>manage-validation</code>. */

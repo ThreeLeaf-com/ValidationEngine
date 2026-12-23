@@ -4,7 +4,7 @@ title: System Overview
 description: Package structure of the ValidationEngine Laravel library, the rule/validator/join model, and the path a validation request takes through the service layer.
 resource: src/Providers/ValidationServiceProvider.php
 tags: [architecture, laravel, package, validation]
-timestamp: 2026-09-04T00:00:00Z
+timestamp: 2026-12-23T18:00:00Z
 ---
 
 # Schema
@@ -16,13 +16,13 @@ API, and a set of validation rule classes.
 ## Package registration
 
 `ValidationServiceProvider` is the single entry point. Composer's `extra.laravel.providers`
-key auto-discovers it. The provider does one thing in `boot()`: it loads the
-migrations in `database/migrations`. It registers no routes, no middleware, and
-no container bindings.
+key auto-discovers it. The provider loads the migrations in `database/migrations`
+and the defaults in `config/validation-engine.php`. It registers no container
+bindings.
 
-Because the provider does not load `routes/api.php`, the host application must
-register those routes itself if it wants the HTTP API. The test suite does this
-in its own `setUp()` — see [Testing Strategy](/testing/strategy.md).
+It registers `routes/api.php` only when the host application turns the routes on
+and names the middleware that protects them. See
+[Route Protection](/security/route-protection.md).
 
 ## The three-part model
 
@@ -84,7 +84,7 @@ $passes = app(ValidatorService::class)
 
 # Citations
 
-- Verified 2026-09-04 against git HEAD — `src/Providers/ValidationServiceProvider.php` loads migrations only
+- Verified 2026-12-23 against git HEAD — `src/Providers/ValidationServiceProvider.php` loads migrations and configuration, and registers routes only when enabled
 - Verified 2026-09-04 against git HEAD — `src/Services/ValidatorService.php`, `src/Services/RuleService.php` call chain
 - Verified 2026-09-04 against git HEAD — `src/Models/Validator.php` `rules()` relation carries no `orderBy` or `wherePivot`
 - `composer.json` (`extra.laravel.providers`)

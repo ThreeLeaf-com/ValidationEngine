@@ -34,16 +34,54 @@ $parameters = $rule->parameters;
 `Rule::create()` still accepts a JSON-encoded object. `json_decode()` on the
 array fails.
 
-## 3. Send an object to the rules API
+## 3. Decide about the HTTP API
 
-Do this only if your application registers `routes/api.php`.
+The API can change and delete your validation rules, so it is off by default.
+
+**Your application does not include `routes/api.php`.** Do nothing. Version 2.x did not
+register the routes, and version 3 does not either. An application that uses only the
+models and `ValidatorService` is in this group. So is ThreeLeaf.com: on 23 December
+2026, its route files do not include this package, so it needs no route change.
+
+**Your application includes `routes/api.php`.** The include still works when its route
+group has middleware that checks who sends the request, for example `auth:sanctum`.
+With no middleware, or only `api`, `web` or `throttle`, the application does not start,
+and a `LogicException` gives the reason. This is true also when your `api` group itself
+contains the check: name the middleware in the route group too.
+
+To let the package register the routes instead, remove the include and publish the
+configuration:
+
+```bash
+php artisan vendor:publish --tag=validation-engine-config
+```
+
+```php
+// config/validation-engine.php
+'routes' => [
+    'enabled' => true,
+    'prefix' => 'api',
+    'middleware' => ['api', 'auth:sanctum', 'can:manage-validation'],
+],
+```
+
+Define the ability `manage-validation` in your application. Until you do, `can:` refuses
+every request. Do not keep the include and the setting together: the routes are then
+registered twice. If you cache routes, run `php artisan route:cache` after a change.
+
+The form requests have no `authorize()` method now. Remove `parent::authorize()` from a
+subclass.
+
+## 4. Send an object to the rules API
+
+Do this only if your application uses the HTTP API.
 
 - Send `parameters` as a JSON object, not as a string.
 - Send every parameter in each `PUT` and `PATCH` request. An update without
   `parameters` clears the stored value.
 - Expect `422` for a parameter name that the rule class does not have.
 
-## 4. Check the stored rules
+## 5. Check the stored rules
 
 A data migration is not necessary. Version 3 reads parameters that 2.x encoded
 twice. Some rules with bad data stop working instead of giving a wrong result, for
@@ -73,7 +111,7 @@ Rule::query()->lazyById()->each(
 
 Make a backup of the `v_rules` table before you change stored rules.
 
-## 5. Check your own rule classes
+## 6. Check your own rule classes
 
 - A rule class with its own `make()` that takes other names than the constructor
   must override `unknownAttributes()`.

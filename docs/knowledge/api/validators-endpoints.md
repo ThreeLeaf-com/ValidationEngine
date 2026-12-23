@@ -20,8 +20,8 @@ timestamp: 2026-12-23T00:00:00Z
 
 `ValidatorController` takes a `ValidatorService` through its constructor. The
 validator rows these routes manage are described in
-[`v_validators`](/data/models/validators-table.md), and the routes ship with no
-middleware — see [Route Protection](/security/route-protection.md).
+[`v_validators`](/data/models/validators-table.md), and the host
+application protects the routes — see [Route Protection](/security/route-protection.md).
 
 ## Route order
 

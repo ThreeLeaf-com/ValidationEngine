@@ -16,7 +16,7 @@ use ThreeLeaf\ValidationEngine\Models\ValidatorRule;
  */
 #[OA\Tag(
     name: 'ValidationEngine/Validator Rules',
-    description: 'API endpoints for managing validation validator rules',
+    description: 'API endpoints for managing validation validator rules. Off by default. The application that turns the API on names its middleware, which can answer every request with 401 or 403.',
 )]
 class ValidatorRuleController extends Controller
 {

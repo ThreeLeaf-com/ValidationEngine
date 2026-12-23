@@ -15,6 +15,13 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   [PHP security fixes of 17 December 2026](https://www.php.net/archive/2026.php#2026-12-17-1).
 - Laravel 12 is not supported. The package requires `laravel/framework` `^13.0`, so
   Composer refuses an install in a Laravel 12 application.
+- The API routes are off until the application turns them on with
+  `validation-engine.routes.enabled` and names the middleware that protects them.
+- `routes/api.php` throws `LogicException` when the route group has no middleware that
+  checks who sends the request. The `api`, `web` and `throttle` middleware do not count.
+  An application that includes the file in such a group does not start.
+- `RuleRequest`, `ValidatorRequest` and `ValidatorRuleRequest` have no `authorize()`
+  method. It always returned `true`. A subclass that calls `parent::authorize()` fails.
 - In the rules API, `parameters` is a JSON object. A JSON-encoded string, which
   version 2.x needed, gets a `422` response.
 - In the rules API, `parameters` is optional. A missing or `null` value means an
@@ -46,6 +53,8 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 
 ### Fixed
 
+- The API routes always resolve `{rule}` and `{validator}`. In 2.x, a route group
+  without the `api` middleware gave the controllers an empty model.
 - `POST`, `PUT` and `PATCH` on the rules API return `422`, not `500`, for a
   `rule_type` that is not a concrete rule class and for `parameters` that the rule
   class refuses.
