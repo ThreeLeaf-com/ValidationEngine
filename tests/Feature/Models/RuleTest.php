@@ -20,6 +20,7 @@ use ThreeLeaf\ValidationEngine\Rules\EnumRule;
 use ThreeLeaf\ValidationEngine\Rules\OneOfRule;
 use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
 use ThreeLeaf\ValidationEngine\Services\RuleService;
+use Throwable;
 
 /** Test {@link Rule}. */
 class RuleTest extends TestCase
@@ -181,6 +182,28 @@ class RuleTest extends TestCase
 
         $rule->update(['parameters' => $rule->parameters]);
         $this->assertSame(json_encode($parameters), DB::table(Rule::TABLE_NAME)->sole()->parameters);
+    }
+
+    /** Test the two loops of UPGRADE.md: the list of unusable rules, and the change to the new format. */
+    #[Test]
+    public function upgradeNotesLoops()
+    {
+        $this->storeRow('"{\\"startTime\\":\\"09:00\\"}"', DayTimeRule::class);
+        $broken = $this->storeRow('{"timezone":"Mars/Base"}', DayTimeRule::class);
+        $unusable = [];
+
+        Rule::query()->lazyById()->each(function (Rule $rule) use (&$unusable) {
+            try {
+                $rule->instantiateRule();
+            } catch (Throwable) {
+                $unusable[] = $rule->rule_id;
+            }
+        });
+        $this->assertSame([$broken->rule_id], $unusable);
+
+        $broken->delete();
+        Rule::query()->lazyById()->each(fn(Rule $rule) => $rule->update(['parameters' => $rule->parameters]));
+        $this->assertSame('{"startTime":"09:00"}', DB::table(Rule::TABLE_NAME)->sole()->parameters);
     }
 
     /** Test that an empty list from version 2.x, encoded once or twice, means no parameters. */

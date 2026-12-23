@@ -12,7 +12,7 @@ timestamp: 2026-12-23T00:00:00Z
 ## Frameworks
 
 - PHPUnit `^11.0`
-- Orchestra Testbench `^11.0` (Laravel 13) — boots a Laravel application around the package
+- Orchestra Testbench `^11.0` (Laravel 13, which `composer.json` requires) — boots a Laravel application around the package
 
 Testbench is what makes a package testable without a host application. Note that
 the project `agents/.agent-config.json` metadata names Pest and Laravel Dusk;

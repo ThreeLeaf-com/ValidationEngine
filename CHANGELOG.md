@@ -2,7 +2,9 @@
 
 This file lists the changes that affect applications that install this package.
 
-## Unreleased
+## 3.0.0
+
+The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 
 ### Breaking changes
 
@@ -11,9 +13,8 @@ This file lists the changes that affect applications that install this package.
   or 8.6.1 or later. Composer refuses an install on an older release, because the
   older releases do not have the
   [PHP security fixes of 17 December 2026](https://www.php.net/archive/2026.php#2026-12-17-1).
-- Laravel 12 is not supported. The package is tested on Laravel 13 only. Composer
-  does not check the Laravel version of your application, so upgrade the
-  application to Laravel 13 before you update this package.
+- Laravel 12 is not supported. The package requires `laravel/framework` `^13.0`, so
+  Composer refuses an install in a Laravel 12 application.
 - In the rules API, `parameters` is a JSON object. A JSON-encoded string, which
   version 2.x needed, gets a `422` response.
 - In the rules API, `parameters` is optional. A missing or `null` value means an
@@ -38,6 +39,8 @@ This file lists the changes that affect applications that install this package.
 - A rule class of your application with its own `make()` that takes other names than
   the constructor must override `unknownAttributes()`. Otherwise the API refuses
   those names.
+- The OpenAPI descriptions are PHP attributes. A generator that reads only docblock
+  annotations does not find them.
 - `RuleService::compileRule()` returns `null` for a class that does not extend
   `ValidationEngineRule`.
 

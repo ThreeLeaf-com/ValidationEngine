@@ -29,8 +29,7 @@ removed, and `agents/.agent-config.json` sets `versionControl.ciEnabled` to
 `false`. Run the test suite locally before a merge (see Local setup).
 
 `composer.json` sets `config.platform.php` to `8.3.38`, the lowest PHP release
-that the package supports. Composer therefore locks development dependencies
-that run on every supported PHP version, whatever PHP version runs Composer.
+that the package supports. Composer therefore locks dependencies that run on every supported PHP version, whatever PHP version runs Composer.
 
 `require.php` has one floor for each PHP minor version
 (`~8.3.38 || ~8.4.29 || ~8.5.14 || ^8.6.1`). A single `>=8.3.38` also accepts
@@ -70,22 +69,36 @@ Run the tests:
 
 ## Release procedure
 
-1. Confirm the test suite passes on `main`.
-2. Update the `version` field in `composer.json`.
-3. Run `composer update && composer install` so `composer.lock` matches.
-4. Commit and push to `main`.
-5. Create and push a git tag for the version:
+1. Update the `version` field in `composer.json`, and give the version its own
+   section in `CHANGELOG.md`.
+2. Run `composer update && composer install` so `composer.lock` matches.
+3. Confirm the test suite passes on each supported PHP version, and merge to `main`.
+4. Create and push a tag for the merged commit. Tags have no `v` prefix. The first
+   command stops the release when the tag does not agree with the `version` field:
 
     ```bash
-    git tag v2.0.0
-    git push origin v2.0.0
+    VERSION=3.0.0
+    git fetch origin main &&
+      git show origin/main:composer.json | grep -q "\"version\": \"$VERSION\"" &&
+      git tag -a "$VERSION" -m "$VERSION" origin/main &&
+      git push origin "$VERSION"
     ```
 
-6. Packagist updates from the GitHub webhook. If it does not, sign in to
-   Packagist and use the **Update** button on the package page.
+5. Packagist updates from the GitHub webhook. If it does not, sign in to
+   Packagist and use the **Update** button on the package page. Then check that
+   the [package page](https://packagist.org/packages/threeleaf/validation-engine)
+   lists the version.
 
 Packagist reads the tag, so the tag is the release. A `composer.json` version
-bump with no tag publishes nothing.
+bump with no tag publishes nothing. A tag that does not agree with the `version`
+field also publishes nothing: Packagist ignores it. The tags 2.0.1 to 2.0.10 have
+`2.0.0` in that field, and Packagist does not list them.
+
+## Laravel requirement
+
+`require` contains `laravel/framework` and not the smaller `illuminate/*`
+packages. The form requests and the base controller use classes in
+`Illuminate\Foundation`, and no maintained `illuminate/*` package contains them.
 
 ## Regenerate the OpenAPI specification
 

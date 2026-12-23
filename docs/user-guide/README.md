@@ -17,8 +17,8 @@ operations tasks, see the [DevOps Guide](../devops/README.md).
 
 Composer refuses an install on an older PHP release, because the older releases
 do not have the [PHP security fixes of 17 December 2026](https://www.php.net/archive/2026.php#2026-12-17-1).
-Composer does not check the Laravel version: the package is tested on Laravel 13
-only, and Laravel 12 is not supported.
+Composer also refuses an install in a Laravel 12 application. To upgrade from 2.x,
+follow the [upgrade notes](../../UPGRADE.md).
 
 ## Install
 
