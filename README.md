@@ -2,7 +2,9 @@
 
 **A Laravel library for managing dynamic validation rules and configurations.**
 
-**Compatible with Laravel 12 and PHP 8.2+**
+**Supports Laravel 13 on PHP 8.3.38+, 8.4.29+, 8.5.14+, or 8.6.1+**
+
+Laravel 12 and PHP 8.2 are not supported. See the [changelog](CHANGELOG.md) for this breaking change.
 
 ## Overview
 

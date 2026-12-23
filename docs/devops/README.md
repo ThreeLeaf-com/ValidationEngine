@@ -28,8 +28,16 @@ The repository has no CI workflow. The GitHub Actions test workflow was
 removed, and `agents/.agent-config.json` sets `versionControl.ciEnabled` to
 `false`. Run the test suite locally before a merge (see Local setup).
 
-`composer.json` sets `config.platform.php` to `8.2`, so Composer resolves
-dependencies for PHP 8.2 whatever PHP version runs it.
+`composer.json` sets `config.platform.php` to `8.3.38`, the lowest PHP release
+that the package supports. Composer therefore locks development dependencies
+that run on every supported PHP version, whatever PHP version runs Composer.
+
+`require.php` has one floor for each PHP minor version
+(`~8.3.38 || ~8.4.29 || ~8.5.14 || ^8.6.1`). A single `>=8.3.38` also accepts
+releases such as 8.4.0 that do not have the
+[PHP security fixes of 17 December 2026](https://www.php.net/archive/2026.php#2026-12-17-1).
+When you raise a floor, raise the floor of each minor version, and set
+`config.platform.php` to the lowest one.
 
 ## Local setup
 
