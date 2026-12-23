@@ -22,6 +22,14 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   An application that includes the file in such a group does not start.
 - `RuleRequest`, `ValidatorRequest` and `ValidatorRuleRequest` have no `authorize()`
   method. It always returned `true`. A subclass that calls `parent::authorize()` fails.
+- A validator skips its inactive rules, and evaluates the others in the order of
+  `order_number`. Rules with the same number are in the order of their IDs. Version 2.x
+  evaluated every rule, in the order that the database returned. Results can change for
+  stored data.
+- `Validator::rules()` contains the active rules only, also for writes such as
+  `detach()` and `sync()`. Use the new `Validator::allRules()` to manage the rules.
+- A validator without an active rule accepts nothing: `ValidatorService` returns
+  `false`. In 2.x, a validator without rules accepted all data.
 - In the rules API, `parameters` is a JSON object. A JSON-encoded string, which
   version 2.x needed, gets a `422` response.
 - In the rules API, `parameters` is optional. A missing or `null` value means an

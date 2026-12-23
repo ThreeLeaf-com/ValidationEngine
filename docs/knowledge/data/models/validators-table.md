@@ -4,7 +4,7 @@ title: v_validators
 description: Stores a uniquely named group of rules with a context, an order number, and an active status.
 resource: src/Models/Validator.php
 tags: [database, eloquent, validators]
-timestamp: 2026-09-04T00:00:00Z
+timestamp: 2026-12-23T17:56:51Z
 ---
 
 # Schema
@@ -35,14 +35,14 @@ inside one validator.
 
 ```php
 public function rules(): BelongsToMany
+public function allRules(): BelongsToMany
 ```
 
-`belongsToMany(Rule::class, 'v_validator_rules', 'validator_id', 'rule_id')`.
+Both use `belongsToMany(Rule::class, 'v_validator_rules', 'validator_id', 'rule_id')`.
 
-The relation carries no `orderBy` and no `wherePivot`, so it returns every
-linked rule in database order regardless of the join row's `order_number` or
-`active_status`. [System Overview](/architecture/system-overview.md) records the
-same point about the execution path.
+`rules()` contains the active rules, which are the ones that the validator evaluates.
+`allRules()` contains the inactive ones too. Both are in evaluation order: see
+[`v_validator_rules`](/data/models/validator-rules-table.md).
 
 ## Fillable
 
@@ -70,7 +70,7 @@ $validator = Validator::create([
 
 # Citations
 
-- Verified 2026-09-04 against git HEAD — `src/Models/Validator.php` fillable and `rules()` relation
+- Verified 2026-12-23 against git HEAD — `src/Models/Validator.php` fillable, `rules()` and `allRules()`
 - Verified 2026-09-04 against git HEAD — `database/migrations/2025_06_23_093415_validator_add_order_number.php` adds `order_number` default 0 after `context`
 - Verified 2026-09-04 against git HEAD — `src/Services/ValidatorService.php` name-or-id lookup requires `ActiveStatus::ACTIVE`
 - `src/Enums/ActiveStatus.php`

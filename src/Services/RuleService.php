@@ -13,7 +13,9 @@ class RuleService
 {
 
     /**
-     * Validate the given data against the compiled rules.
+     * Validate the given data against the given rules, in the order of the array.
+     *
+     * An empty array accepts all data. {@link ValidatorService} refuses a validator without active rules before this.
      *
      * @param Rule[] $rules The rule set to validate the data against
      * @param array  $data  The data to validate

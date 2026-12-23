@@ -39,14 +39,14 @@ therefore also present in the validated data.
 `runValidatorById` matches the value against either `validator_id` or `name`,
 and requires `active_status` to be `Active`.
 
-| Outcome                                    | Status | Body                                                   |
-| ------------------------------------------ | ------ | ------------------------------------------------------ |
-| Validator found and all rules pass         | `200`  | `{"success": true}`                                    |
-| Rules fail, or no active validator matches | `422`  | `{"success": false}`                                   |
-| Any exception is thrown                    | `500`  | `{"success": false, "error": "Internal Server Error"}` |
+| Outcome                                                         | Status | Body                                                   |
+| --------------------------------------------------------------- | ------ | ------------------------------------------------------ |
+| Validator found and all rules pass                              | `200`  | `{"success": true}`                                    |
+| A rule fails, no active validator matches, or no rule is active | `422`  | `{"success": false}`                                   |
+| Any exception is thrown                                         | `500`  | `{"success": false, "error": "Internal Server Error"}` |
 
 A `422` therefore does not distinguish "the data is invalid" from "no such
-validator". The exception path logs the message with `Log::error` and returns a
+validator" or "no active rule". The exception path logs the message with `Log::error` and returns a
 generic string rather than the exception text.
 
 `doValidation` uses the base `Request` class, so it applies no form-request

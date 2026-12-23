@@ -65,11 +65,15 @@ validation give the same answer to the caller.
 A missing attribute passes `null` to the rule rather than skipping the rule.
 The loop stops at the first failure.
 
-Note that `validateRules()` reads the rules through `$validator->rules()->get()`,
-which is the `belongsToMany` relation. That relation selects from `v_rules` and
-does **not** order by the join table's `order_number`, nor does it filter on the
-join row's `active_status`. Both columns exist and are maintained by the API, but
-the execution path does not yet read them.
+`ValidatorService::runValidator()` reads the rules through `$validator->rules()`. That
+relation contains only the active join rows, in the order of `order_number` and then
+`rule_id`. See [`v_validator_rules`](/data/models/validator-rules-table.md).
+
+A validator without an active rule returns `false`. `runValidatorById()` gives the
+same answer for an inactive validator. An
+empty list of checks would otherwise accept all data, and to switch off the last rule
+would open the validator. `RuleService::validateRules()` is the lower level: it accepts
+all data for an empty array.
 
 # Examples
 
@@ -86,6 +90,6 @@ $passes = app(ValidatorService::class)
 
 - Verified 2026-12-23 against git HEAD — `src/Providers/ValidationServiceProvider.php` loads migrations and configuration, and registers routes only when enabled
 - Verified 2026-09-04 against git HEAD — `src/Services/ValidatorService.php`, `src/Services/RuleService.php` call chain
-- Verified 2026-09-04 against git HEAD — `src/Models/Validator.php` `rules()` relation carries no `orderBy` or `wherePivot`
+- Verified 2026-12-23 against git HEAD — `src/Models/Validator.php` `rules()` filters on `active_status`, and `allRules()` sets the order
 - `composer.json` (`extra.laravel.providers`)
 - `database/migrations/2024_10_10_000000_create_validation_engine_tables.php`

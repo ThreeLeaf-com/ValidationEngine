@@ -3,11 +3,11 @@
 namespace ThreeLeaf\ValidationEngine\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use OpenApi\Attributes as OA;
 use ThreeLeaf\ValidationEngine\Constants\ValidatorEngineConstants;
 use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
@@ -21,7 +21,8 @@ use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
  * @property string|null        $context       The context of the validator (e.g., can be used to help retrieve a set of related validators)
  * @property int                $order_number  The evaluation order of the validator
  * @property ActiveStatus       $active_status Whether the validator is currently active.
- * @property-read HasMany<Rule> $rules         The rules associated with this validator.
+ * @property-read Collection<int, Rule> $rules  The active rules of this validator, in evaluation order.
+ * @property-read Collection<int, Rule> $allRules Every rule of this validator, the inactive ones included.
  *
  * @mixin Builder
  * @method static static create(array $attributes = []) Create a new model instance.
@@ -109,12 +110,32 @@ class Validator extends Model
     ];
 
     /**
-     * Get the rules associated with the validator.
+     * Get the rules that the validator evaluates: the active ones, in evaluation order.
+     *
+     * The filter also applies to writes: <code>detach()</code> and <code>updateExistingPivot()</code> ignore an inactive
+     * rule, and <code>attach()</code> and <code>sync()</code> fail for one. Use {@link self::allRules()} to manage the
+     * rules.
      *
      * @return BelongsToMany<Rule>
      */
     public function rules(): BelongsToMany
     {
-        return $this->belongsToMany(Rule::class, ValidatorRule::TABLE_NAME, self::PRIMARY_KEY, Rule::PRIMARY_KEY);
+        return $this->allRules()->wherePivot('active_status', ActiveStatus::ACTIVE->value);
+    }
+
+    /**
+     * Get every rule of the validator, the inactive ones included, in evaluation order.
+     *
+     * The database does not enforce unique order numbers. Rules with the same number are in the order of their IDs.
+     * Call <code>reorder()</code> before <code>chunkById()</code> or <code>lazyById()</code>, which need the ID order.
+     *
+     * @return BelongsToMany<Rule>
+     */
+    public function allRules(): BelongsToMany
+    {
+        return $this->belongsToMany(Rule::class, ValidatorRule::TABLE_NAME, self::PRIMARY_KEY, Rule::PRIMARY_KEY)
+            ->withPivot('order_number', 'active_status')
+            ->orderByPivot('order_number')
+            ->orderByPivot(Rule::PRIMARY_KEY);
     }
 }
