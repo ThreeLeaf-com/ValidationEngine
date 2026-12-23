@@ -24,8 +24,8 @@ Treat the routes as an administrative surface.
    does not choose for them.
 3. **No protection, no routes.** `RouteProtection::assertProtected()` throws
    `LogicException` when the route group has no middleware, or only middleware that does
-   not check who sends the request: `api`, `web`, `guest`, `throttle` and Laravel's
-   session, cookie, cache and binding middleware.
+   not check who sends the request: `api`, `web`, `guest`, `throttle`, `auth.session` and
+   Laravel's session, cookie, cache and binding middleware.
 
 | Key                 | Default | Meaning                              |
 | ------------------- | ------- | ------------------------------------ |
@@ -54,7 +54,8 @@ The check finds missing protection, not wrong protection. `['auth']` passes, and
 user who can sign in can then change the rules. Use an ability or a role as well.
 
 The check reads the names in the route group, without the names that
-`withoutMiddleware()` removes. It does not look inside a group: `api` and `web` do not
+`withoutMiddleware()` removes. Use the same name in both places: the check does not
+compare an alias such as `auth` with its class. It does not look inside a group: `api` and `web` do not
 count, and a group of the application counts. It does not know about global middleware. An application that puts its
 authentication there must also name it in the route group.
 

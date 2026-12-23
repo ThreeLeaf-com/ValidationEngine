@@ -12,6 +12,7 @@ use Illuminate\Http\Middleware\SetCacheHeaders;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use LogicException;
@@ -19,17 +20,22 @@ use LogicException;
 /** Refuses to register the API routes without middleware that can protect them. */
 class RouteProtection
 {
-    /** @var string[] Laravel middleware that does not check who sends the request. */
+    /**
+     * @var string[] Laravel middleware that does not check who sends the request. <code>auth.session</code> is here,
+     * because it lets a request without a user pass.
+     */
     private const UNPROTECTED = [
         '',
         'api',
         'web',
+        'auth.session',
         'guest',
         'throttle',
         'bindings',
         'cache.headers',
         'precognitive',
         AddQueuedCookiesToResponse::class,
+        AuthenticateSession::class,
         EncryptCookies::class,
         HandleCors::class,
         HandlePrecognitiveRequests::class,
@@ -57,8 +63,9 @@ class RouteProtection
         $groups = $router->getGroupStack();
         $group = end($groups) ?: [];
         $middleware = array_filter((array)($group['middleware'] ?? []), is_string(...));
+        $excluded = array_filter((array)($group['excluded_middleware'] ?? []), is_string(...));
 
-        foreach (array_diff($middleware, (array)($group['excluded_middleware'] ?? [])) as $name) {
+        foreach (array_diff($middleware, $excluded) as $name) {
             if (self::canProtect(ltrim(trim(explode(':', $name, 2)[0]), '\\'))) {
                 return;
             }
@@ -82,7 +89,7 @@ class RouteProtection
     private static function canProtect(string $name): bool
     {
         foreach (self::UNPROTECTED as $unprotected) {
-            if ($name === $unprotected || is_subclass_of($name, $unprotected)) {
+            if (strcasecmp($name, $unprotected) === 0 || is_subclass_of($name, $unprotected)) {
                 return false;
             }
         }

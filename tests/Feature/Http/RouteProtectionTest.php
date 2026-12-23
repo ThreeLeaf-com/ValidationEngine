@@ -8,12 +8,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use ReflectionClassConstant;
 use Symfony\Component\HttpFoundation\Response as HttpCodes;
 use Tests\Feature\TestCase;
 use ThreeLeaf\ValidationEngine\Http\Requests\RuleRequest;
@@ -68,6 +70,24 @@ class RouteProtectionTest extends TestCase
         ];
     }
 
+    /** Test that no middleware of the list counts as protection. */
+    #[Test]
+    public function listedMiddlewareDoesNotProtect()
+    {
+        $listed = (new ReflectionClassConstant(RouteProtection::class, 'UNPROTECTED'))->getValue();
+        $this->assertContains('auth.session', $listed);
+        $this->assertContains(AuthenticateSession::class, $listed);
+
+        foreach ($listed as $name) {
+            try {
+                Route::middleware(['api', $name])->prefix('api')->group(self::ROUTE_FILE);
+                $this->fail("'$name' should not count as protection.");
+            } catch (LogicException) {
+                $this->assertSame([], $this->packageRoutes());
+            }
+        }
+    }
+
     /** Test that the application does not start with open routes. */
     #[Test]
     #[DataProvider('unprotectedMiddleware')]
@@ -97,6 +117,7 @@ class RouteProtectionTest extends TestCase
             'rate limit' => [['middleware' => ['api', 'throttle:60,1']]],
             'rate limit class' => [['middleware' => ['api', ThrottleRequests::with(60, 1)]]],
             'rate limit subclass' => [['middleware' => [ThrottleRequestsWithRedis::class]]],
+            'other letter case' => [['middleware' => ['API', strtolower(ThrottleRequests::class)]]],
             'guests only' => [['middleware' => ['api', 'guest']]],
             'session' => [['middleware' => [StartSession::class]]],
             'bindings' => [['middleware' => [SubstituteBindings::class]]],
