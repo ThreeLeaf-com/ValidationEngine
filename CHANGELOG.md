@@ -50,7 +50,8 @@ This file lists the changes that affect applications that install this package.
   twice. Rows that 2.x stored that way load correctly.
 - `DayOfWeekRule` and `DayTimeRule` can be built from stored parameters: the value
   of an enum case, for example `Monday`, is converted to the case.
-- `EnumRule` works with an enum that has no values.
+- `EnumRule` works with an enum that has no values, and refuses text for an enum with
+  integer values instead of raising an error.
 - `POST /validators/validate` returns the documented `500` body for every error.
 - `POST /validator-rules` does not return an `id` that does not exist.
 - The OpenAPI schemas agree with the responses, `created_at` and `updated_at`

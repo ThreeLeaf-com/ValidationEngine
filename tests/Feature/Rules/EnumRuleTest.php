@@ -26,6 +26,18 @@ class EnumRuleTest extends TestCase
         $this->assertTrue((new EnumRule(PureEnum::class, ['Mixed']))->isValidFor('mixed'));
     }
 
+    /** Test that an enum with integer values accepts values and names, and refuses other text. */
+    #[Test]
+    public function integerEnumMatchesValuesAndNames()
+    {
+        $rule = new EnumRule(IntegerEnum::class, ['ONE']);
+
+        $this->assertTrue($rule->isValidFor(1));
+        $this->assertTrue($rule->isValidFor('ONE'));
+        $this->assertFalse($rule->isValidFor(2));
+        $this->assertFalse($rule->isValidFor('text'));
+    }
+
     /** Test that an exact case name wins over a name that differs only in letter case. */
     #[Test]
     public function exactNameWins()
@@ -228,4 +240,11 @@ enum SimilarNames: string
 {
     case Foo = 'a';
     case FOO = 'b';
+}
+
+/** An enum with integer values. */
+enum IntegerEnum: int
+{
+    case ONE = 1;
+    case TWO = 2;
 }

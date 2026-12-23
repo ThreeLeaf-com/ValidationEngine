@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use ReflectionEnum;
 use ReflectionException;
+use TypeError;
 use UnitEnum;
 
 /**
@@ -113,8 +114,13 @@ class EnumRule extends ValidationEngineRule
         } elseif ($input instanceof $this->enumClass) {
             $convertedEnum = $input;
         } else {
-            /* Only a backed enum has values; the cases of a pure enum have names only. */
-            $enumInstance = is_subclass_of($this->enumClass, BackedEnum::class) ? $this->enumClass::tryFrom($input) : null;
+            try {
+                /* Only a backed enum has values; the cases of a pure enum have names only. */
+                $enumInstance = is_subclass_of($this->enumClass, BackedEnum::class) ? $this->enumClass::tryFrom($input) : null;
+            } catch (TypeError) {
+                /* Text is never the value of an enum with integer values, but it can be the name of a case. */
+                $enumInstance = null;
+            }
 
             if ($enumInstance !== null) {
                 $convertedEnum = $enumInstance;
