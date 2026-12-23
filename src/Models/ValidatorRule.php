@@ -47,13 +47,13 @@ use ThreeLeaf\ValidationEngine\Traits\HasCompositeKey;
         new OA\Property(
             property: 'order_number',
             type: 'integer',
-            description: 'The order in which the rule should be applied.',
+            description: 'The position of the rule in the evaluation order. Rules with the same number run in the order of their IDs.',
             example: 1,
         ),
         new OA\Property(
             property: 'active_status',
             ref: '#/components/schemas/ActiveStatus',
-            description: 'Indicates whether the rule is currently active or inactive in the validator.',
+            description: 'Whether the validator evaluates the rule. An inactive rule is skipped.',
         ),
         new OA\Property(
             property: 'created_at',

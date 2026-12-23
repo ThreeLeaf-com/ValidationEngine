@@ -15,18 +15,20 @@ class ValidatorService
     }
 
     /**
-     * Runs a {@link Validator} against the provided data.
+     * Runs the active rules of a {@link Validator} against the provided data.
+     *
+     * A validator without active rules accepts nothing. Otherwise, to switch off its last rule would accept all data.
      *
      * @param Validator $validator The {@link Validator}
      * @param array     $data      The data to validate
      *
-     * @return bool true, if the data is valid
+     * @return bool true, if the validator has an active rule and the data is valid
      */
     public function runValidator(Validator $validator, array $data): bool
     {
         $rules = $validator->rules()->get();
 
-        return $this->ruleService->validateRules($rules->all(), $data);
+        return $rules->isNotEmpty() && $this->ruleService->validateRules($rules->all(), $data);
     }
 
     /**

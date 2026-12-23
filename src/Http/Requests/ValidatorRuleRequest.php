@@ -39,13 +39,13 @@ use ThreeLeaf\ValidationEngine\Models\ValidatorRule;
             property: 'order_number',
             type: 'integer',
             example: 1,
-            description: 'The order number of the rule in the validator',
+            description: 'The position of the rule in the evaluation order of the validator',
         ),
         new OA\Property(
             property: 'active_status',
             type: 'string',
             example: 'Active',
-            description: 'The status of the rule, either \'Active\' or \'Inactive\'',
+            description: 'The status of the rule, either \'Active\' or \'Inactive\'. The validator skips an inactive rule.',
         ),
     ],
 )]

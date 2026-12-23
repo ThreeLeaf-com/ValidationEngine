@@ -111,7 +111,57 @@ Rule::query()->lazyById()->each(
 
 Make a backup of the `v_rules` table before you change stored rules.
 
-## 6. Check your own rule classes
+## 6. Check the inactive rules and the order
+
+Version 2.x stored `active_status` and `order_number` for the rules of a validator, but
+did not use them. Version 3 does, so a validator can give another result for the same
+data:
+
+- An inactive rule is skipped. Data that only an inactive rule refused is now accepted.
+- The rules run in the order of `order_number`. The first failure ends the evaluation,
+  so another rule can now be the one that fails or raises an error.
+- A validator without an active rule accepts nothing. In 2.x, a validator without rules
+  accepted all data.
+
+List the rules that version 3 skips and the validators that it refuses, before the upgrade or after it:
+
+```php
+use Illuminate\Support\Facades\DB;
+
+/* Rules that version 3 skips */
+DB::table('v_validator_rules')->where('active_status', 'Inactive')->get();
+
+/* Active validators that version 3 always refuses */
+DB::table('v_validators')
+    ->where('active_status', 'Active')
+    ->whereNotExists(fn ($query) => $query->from('v_validator_rules')
+        ->whereColumn('v_validator_rules.validator_id', 'v_validators.validator_id')
+        ->where('v_validator_rules.active_status', 'Active'))
+    ->pluck('name');
+```
+
+Set a rule to `Active` when the validator must continue to use it. The example in the
+2.x README stored its rule as `Inactive`, so check the rules of an application that
+copied it.
+
+`Validator::rules()` now contains the active rules only. Code that shows or changes the
+rules of a validator must use `allRules()`. On `rules()`, `detach()` and
+`updateExistingPivot()` ignore an inactive rule, and `attach()` and `sync()` fail with a
+unique constraint error for one:
+
+```php
+// 2.x
+$validator->rules()->detach();
+
+// 3.0.0
+$validator->allRules()->detach();
+```
+
+Both relations have an order now. Call `reorder()` before `chunkById()`, `lazyById()` or
+a bulk `delete()`, for example `$validator->allRules()->reorder()->chunkById(...)`.
+Otherwise the ID methods can leave rules out.
+
+## 7. Check your own rule classes
 
 - A rule class with its own `make()` that takes other names than the constructor
   must override `unknownAttributes()`.

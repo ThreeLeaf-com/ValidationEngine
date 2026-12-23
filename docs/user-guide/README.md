@@ -97,8 +97,20 @@ $passes = app(ValidatorService::class)->runValidatorById(
 );
 ```
 
-The result is `false` when a rule fails **and** when no active validator matches
-the name. Set a validator's `active_status` to `Inactive` to switch it off.
+The active rules run in the order of their `order_number`, and the first failure ends
+the evaluation. Set the `active_status` of a `ValidatorRule` to `Inactive` to switch
+off one rule.
+
+The result is `false` in these cases:
+
+- a rule fails
+- no active validator matches the name
+- the validator has no active rule
+
+Set a validator's `active_status` to `Inactive` to switch it off.
+
+`$validator->rules` contains the active rules only. To manage the rules of a validator,
+use `$validator->allRules`, which contains the inactive ones too.
 
 ## Available rule types
 

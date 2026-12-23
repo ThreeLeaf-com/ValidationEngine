@@ -235,7 +235,7 @@ class ValidatorController extends Controller
     #[OA\Post(
         path: '/api/validators/validate',
         summary: 'Validate data against a specific validator',
-        description: 'Runs validation rules associated with the given validator against the input data.',
+        description: 'Runs the active rules of the given validator against the input data, in the order of their order_number. An inactive rule is skipped.',
         tags: ['ValidationEngine/Validators'],
         parameters: [
             new OA\Parameter(
@@ -262,7 +262,7 @@ class ValidatorController extends Controller
             ),
             new OA\Response(
                 response: 422,
-                description: 'The data is not valid, or no active validator matches',
+                description: 'The data is not valid, no active validator matches, or the validator has no active rule',
                 content: new OA\JsonContent(type: 'object', example: ['success' => false]),
             ),
             new OA\Response(

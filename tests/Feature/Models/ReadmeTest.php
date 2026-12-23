@@ -44,7 +44,7 @@ class ReadmeTest extends TestCase
             'validator_id' => $newValidator->validator_id,
             'rule_id' => $newRule->rule_id,
             'order_number' => 1,
-            'active_status' => ActiveStatus::INACTIVE,
+            'active_status' => ActiveStatus::ACTIVE,
         ]);
 
         /* Retrieve the validator */

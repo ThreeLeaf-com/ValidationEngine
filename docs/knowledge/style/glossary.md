@@ -4,7 +4,7 @@ title: Project Glossary
 description: Shared terms used across the ValidationEngine bundle, with the precise meaning each one carries in this codebase.
 resource: src/Constants/ValidatorEngineConstants.php
 tags: [glossary, shared-language]
-timestamp: 2026-09-04T00:00:00Z
+timestamp: 2026-12-23T17:56:51Z
 ---
 
 # Schema
@@ -48,12 +48,12 @@ interpret it.
 
 **Active status**
 The `ActiveStatus` enum, `Active` or `Inactive`. It appears on both validators
-and join rows. Only the validator's value is consulted at validation time.
+and join rows. Validation skips an inactive validator and an inactive rule.
 
 **Order number**
 Two different columns. On `v_validators` it orders validators. On
-`v_validator_rules` it orders rules inside one validator. Neither is currently
-read by the validation path.
+`v_validator_rules` it is the evaluation order of the rules inside one validator.
+Validation runs one validator, so it reads only the second.
 
 **Table prefix**
 `v_`, defined once as `ValidatorEngineConstants::TABLE_PREFIX`.
