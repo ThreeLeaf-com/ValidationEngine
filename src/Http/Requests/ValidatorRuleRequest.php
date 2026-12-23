@@ -4,6 +4,7 @@ namespace ThreeLeaf\ValidationEngine\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule as ValidationRule;
+use OpenApi\Attributes as OA;
 use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 use ThreeLeaf\ValidationEngine\Models\Validator;
@@ -12,17 +13,40 @@ use ThreeLeaf\ValidationEngine\Models\ValidatorRule;
 /**
  * Validates a {@link ValidatorRule} request.
  *
- * @OA\Schema(
- *     schema="ValidatorRuleRequest",
- *     required={"validator_id", "rule_id", "order_number", "active_status"},
- *     @OA\Property(property="validator_id", type="string", format="uuid", example="3fa85f64-5717-4562-b3fc-2c963f66afa6", description="The ID of the validator"),
- *     @OA\Property(property="rule_id", type="string", format="uuid", example="6fa85f64-5717-4562-b3fc-2c963f66afg7", description="The ID of the rule"),
- *     @OA\Property(property="order_number", type="integer", example=1, description="The order number of the rule in the validator"),
- *     @OA\Property(property="active_status", type="string", example="Active", description="The status of the rule, either 'Active' or 'Inactive'")
- * )
- *
  * @mixin ValidatorRule
  */
+#[OA\Schema(
+    schema: 'ValidatorRuleRequest',
+    required: ['validator_id', 'rule_id', 'order_number', 'active_status'],
+    properties: [
+        new OA\Property(
+            property: 'validator_id',
+            type: 'string',
+            format: 'uuid',
+            example: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+            description: 'The ID of the validator',
+        ),
+        new OA\Property(
+            property: 'rule_id',
+            type: 'string',
+            format: 'uuid',
+            example: '6fa85f64-5717-4562-b3fc-2c963f66afa7',
+            description: 'The ID of the rule',
+        ),
+        new OA\Property(
+            property: 'order_number',
+            type: 'integer',
+            example: 1,
+            description: 'The order number of the rule in the validator',
+        ),
+        new OA\Property(
+            property: 'active_status',
+            type: 'string',
+            example: 'Active',
+            description: 'The status of the rule, either \'Active\' or \'Inactive\'',
+        ),
+    ],
+)]
 class ValidatorRuleRequest extends FormRequest
 {
     /**

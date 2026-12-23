@@ -4,19 +4,19 @@ title: Validators Endpoints
 description: apiResource CRUD over v_validators plus the POST /validators/validate action that runs a validator against a data payload.
 resource: src/Http/Controllers/Api/ValidatorController.php
 tags: [api, rest, validators, validation]
-timestamp: 2026-09-04T00:00:00Z
+timestamp: 2026-12-23T00:00:00Z
 ---
 
 # Schema
 
-| Method   | Path                      | Controller method | Success response             |
-| -------- | ------------------------- | ----------------- | ---------------------------- |
-| `GET`    | `/validators`             | `index`           | `200` with all validators    |
-| `POST`   | `/validators`             | `store`           | `201` with the new validator |
-| `GET`    | `/validators/{validator}` | `show`            | `200` with the validator     |
-| `PUT`    | `/validators/{validator}` | `update`          | `200` with the validator     |
-| `DELETE` | `/validators/{validator}` | `destroy`         | `204` with an empty body     |
-| `POST`   | `/validators/validate`    | `doValidation`    | `200` or `422`, see below    |
+| Method         | Path                      | Controller method | Success response             |
+| -------------- | ------------------------- | ----------------- | ---------------------------- |
+| `GET`          | `/validators`             | `index`           | `200` with all validators    |
+| `POST`         | `/validators`             | `store`           | `201` with the new validator |
+| `GET`          | `/validators/{validator}` | `show`            | `200` with the validator     |
+| `PUT`, `PATCH` | `/validators/{validator}` | `update`          | `200` with the validator     |
+| `DELETE`       | `/validators/{validator}` | `destroy`         | `204` with an empty body     |
+| `POST`         | `/validators/validate`    | `doValidation`    | `200` or `422`, see below    |
 
 `ValidatorController` takes a `ValidatorService` through its constructor. The
 validator rows these routes manage are described in

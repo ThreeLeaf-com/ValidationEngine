@@ -26,6 +26,6 @@ Request bodies are validated by form request classes in `src/Http/Requests`,
 so a malformed body produces Laravel's standard `422` response before the
 controller runs.
 
-OpenAPI annotations are embedded in the model and controller docblocks. See
-[Style Conventions](/style/conventions.md) for the annotation rules and
+OpenAPI attributes are on the models, enums, form requests, and controllers. See
+[Style Conventions](/style/conventions.md) for the attribute rules and
 [the DevOps guide](../../devops/README.md) for the generator command.

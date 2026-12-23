@@ -26,7 +26,7 @@ use.
 | Suite     | Directory       | Character                                                             |
 | --------- | --------------- | --------------------------------------------------------------------- |
 | `Unit`    | `tests/Unit`    | Rule classes, the cast, and the OpenAPI generator script, no database |
-| `Feature` | `tests/Feature` | Models, services, and controllers, with database                      |
+| `Feature` | `tests/Feature` | Models, services, controllers, and OpenAPI coverage, with database    |
 
 Feature tests extend `Tests\Feature\TestCase`, which extends
 `Orchestra\Testbench\TestCase`.
@@ -63,6 +63,10 @@ package namespace.
 `README.md`. Changing that example without changing this test breaks the build —
 which is the point.
 
+`tests/Feature/OpenApi/OpenApiRoutesTest.php` compares the operations in the
+generated OpenAPI document with the routes in `routes/api.php`. A new route
+without an OpenAPI attribute fails this test.
+
 ## Coverage
 
 `phpunit.xml` limits coverage source to `./src` and writes two reports:
@@ -95,3 +99,4 @@ There is no continuous integration workflow. The whole suite runs locally with
 - Verified 2026-11-07 against git HEAD — no `.github/workflows/` directory exists
 - `tests/Feature/Models/ReadmeTest.php`
 - `tests/Unit/Util/GenerateOpenApiScriptTest.php`
+- `tests/Feature/OpenApi/OpenApiRoutesTest.php`

@@ -4,22 +4,22 @@ title: Rules Endpoints
 description: apiResource CRUD over the v_rules table, with route-model binding on the rule UUID.
 resource: src/Http/Controllers/Api/RuleController.php
 tags: [api, rest, rules]
-timestamp: 2026-09-04T00:00:00Z
+timestamp: 2026-12-23T00:00:00Z
 ---
 
 # Schema
 
 Declared as `Route::apiResource('rules', RuleController::class)`, which produces
-the five standard REST routes. Paths below omit the host application's own
-prefix.
+the five standard REST operations. `PUT` and `PATCH` do the
+same thing. Paths below omit the host application's own prefix.
 
-| Method   | Path            | Controller method | Success response         |
-| -------- | --------------- | ----------------- | ------------------------ |
-| `GET`    | `/rules`        | `index`           | `200` with all rules     |
-| `POST`   | `/rules`        | `store`           | `201` with the new rule  |
-| `GET`    | `/rules/{rule}` | `show`            | `200` with the rule      |
-| `PUT`    | `/rules/{rule}` | `update`          | `200` with the rule      |
-| `DELETE` | `/rules/{rule}` | `destroy`         | `204` with an empty body |
+| Method         | Path            | Controller method | Success response         |
+| -------------- | --------------- | ----------------- | ------------------------ |
+| `GET`          | `/rules`        | `index`           | `200` with all rules     |
+| `POST`         | `/rules`        | `store`           | `201` with the new rule  |
+| `GET`          | `/rules/{rule}` | `show`            | `200` with the rule      |
+| `PUT`, `PATCH` | `/rules/{rule}` | `update`          | `200` with the rule      |
+| `DELETE`       | `/rules/{rule}` | `destroy`         | `204` with an empty body |
 
 `index` returns `Rule::all()` with no pagination and no filter.
 

@@ -3,6 +3,7 @@
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+use OpenApi\Attributes\Info;
 use OpenApi\Generator;
 use OpenApi\Utils\SourceFinder;
 
@@ -17,9 +18,7 @@ $paths = [
     __DIR__ . '/../src',
 ];
 
-/**
- * @OA\Info(title="Generated API", version="1.0")
- */
+#[Info(title: 'Generated API', version: '1.0')]
 class OpenApiSpec
 {
 }
@@ -29,15 +28,46 @@ try {
     if (!is_dir($targetDirectory)) {
         mkdir($targetDirectory, 0755, true);
     }
-    $openApi = (new Generator())->generate(new SourceFinder($paths));
-    $jsonContent = $openApi->toJson();
-    if (file_put_contents($targetDirectory . '/api-docs.json', $jsonContent) === false) {
-        throw new RuntimeException('Cannot write ' . $targetDirectory . '/api-docs.json');
+    $targetFile = $targetDirectory . '/api-docs.json';
+
+    // Remove the previous document first, so that a failed run does not leave one that looks current.
+    if (is_file($targetFile) && !unlink($targetFile)) {
+        throw new RuntimeException('Cannot remove the previous document ' . $targetFile);
+    }
+
+    // swagger-php reports a skipped class or an unresolved reference with trigger_error() and then continues.
+    $problems = [];
+    set_error_handler(function (int $level, string $message) use (&$problems): bool {
+        $problems[] = $message;
+
+        return true;
+    }, E_USER_WARNING | E_USER_NOTICE);
+    try {
+        $openApi = (new Generator())->generate(new SourceFinder($paths));
+    } finally {
+        restore_error_handler();
+    }
+
+    $details = $problems === [] ? '' : "\nswagger-php reported problems:\n* " . implode("\n* ", $problems);
+
+    // swagger-php sets an absent member to a placeholder string, not to null. Generator::isDefault() detects it.
+    $pathCount = Generator::isDefault($openApi->paths) ? 0 : count($openApi->paths);
+    if ($pathCount === 0 || Generator::isDefault($openApi->info)) {
+        throw new RuntimeException(
+            "The document is incomplete ($pathCount paths). Check that swagger-php can read the #[OA\\...] attributes in src/ and in this script.$details"
+        );
+    }
+
+    if ($problems !== []) {
+        throw new RuntimeException('The document has errors.' . $details);
+    }
+
+    if (file_put_contents($targetFile, $openApi->toJson()) === false) {
+        throw new RuntimeException('Cannot write ' . $targetFile);
     }
 
     echo "\nSwagger documentation generated successfully.\n\n";
     echo "Scanned paths: \n* " . implode("\n* ", $paths) . "\n\n";
-    $pathCount = is_countable($openApi->paths) ? count($openApi->paths) : 0;
     echo 'Number of paths found: ' . $pathCount . "\n\n";
 } catch (Throwable $e) {
     echo "\nError generating Swagger documentation: " . $e->getMessage() . "\n\n";
