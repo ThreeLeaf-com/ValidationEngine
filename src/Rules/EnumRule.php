@@ -115,22 +115,41 @@ class EnumRule extends ValidationEngineRule
         } elseif ($input instanceof $this->enumClass) {
             $convertedEnum = $input;
         } else {
-            try {
-                /* Only a backed enum has values; the cases of a pure enum have names only. */
-                $enumInstance = is_subclass_of($this->enumClass, BackedEnum::class) ? $this->enumClass::tryFrom($input) : null;
-            } catch (TypeError) {
-                /* Text for an enum with integer values can still be the name of a case. */
-                $enumInstance = null;
-            }
-
-            if ($enumInstance !== null) {
-                $convertedEnum = $enumInstance;
-            } else {
-                $convertedEnum = is_string($input) ? $this->convertToEnumByName($input) : null;
-            }
+            $convertedEnum = $this->convertToEnumByValue($input)
+                ?? (is_string($input) ? $this->convertToEnumByName($input) : null);
         }
 
         return $convertedEnum;
+    }
+
+    /**
+     * Convert a value to the case that has it.
+     *
+     * For an enum with integer values, only the integer and its plain decimal text are the value of a case. PHP also
+     * converts <code>1.5</code>, <code>' 1'</code>, <code>'1e0'</code> and <code>'01'</code> to 1.
+     *
+     * @param mixed $input The value.
+     *
+     * @return BackedEnum|null The case, or null if no case has the value, or if the enum has no values.
+     */
+    private function convertToEnumByValue(mixed $input): ?BackedEnum
+    {
+        if (!is_subclass_of($this->enumClass, BackedEnum::class)) {
+            return null;
+        }
+
+        if ((new ReflectionEnum($this->enumClass))->getBackingType()?->getName() === 'int') {
+            $number = is_string($input) ? filter_var($input, FILTER_VALIDATE_INT) : $input;
+
+            return is_int($number) && (string)$number === (string)$input ? $this->enumClass::tryFrom($number) : null;
+        }
+
+        try {
+            return $this->enumClass::tryFrom($input);
+        } catch (TypeError) {
+            /* An object that is not text. */
+            return null;
+        }
     }
 
     /**

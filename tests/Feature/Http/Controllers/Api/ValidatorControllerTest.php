@@ -206,6 +206,19 @@ class ValidatorControllerTest extends TestCase
         $this->assertDatabaseCount(Validator::TABLE_NAME, 0);
     }
 
+    /** Test that text with a NUL character gets 422, because PostgreSQL stores only the part before it. */
+    #[Test]
+    public function textWithNulIsRefused()
+    {
+        $validator = Validator::create(['name' => 'stored']);
+
+        foreach (['name' => ['name' => "a\0b"], 'description' => ['name' => 'a', 'description' => "a\0b"]] as $field => $body) {
+            $this->postJson('/api/validators', $body)->assertStatus(422)->assertOnlyJsonValidationErrors($field);
+            $this->putJson("/api/validators/$validator->validator_id", $body)->assertStatus(422)->assertOnlyJsonValidationErrors($field);
+        }
+        $this->assertDatabaseCount(Validator::TABLE_NAME, 1);
+    }
+
     /** Test that the longest description fits the column. */
     #[Test]
     public function longestDescriptionIsStored()
@@ -242,7 +255,8 @@ class ValidatorControllerTest extends TestCase
 
         DB::enableQueryLog();
         $this->post('/api/validators/validate', ['validator_id' => "\xFF"])->assertStatus(422)->assertExactJson(['success' => false]);
-        $this->assertSame([], DB::getQueryLog(), 'Text that is not UTF-8 should not reach the database.');
+        $this->postJson('/api/validators/validate', ['validator_id' => "a\0b"])->assertStatus(422)->assertExactJson(['success' => false]);
+        $this->assertSame([], DB::getQueryLog(), 'Text that a database cannot hold should not reach it.');
     }
 
     /** Test that the data to judge can also be form fields or a part of the query string. */

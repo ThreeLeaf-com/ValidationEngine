@@ -55,7 +55,8 @@ Checks that a value is a case of `$enumClass` and is in `$allowedValues`. When
 and converts
 through `convertToEnum()` and `convertToEnumByName()`.
 
-A case with the value `0` is a case like others. An empty text, a boolean and a list are
+For an enum with integer values, only the integer and its plain decimal text are a value:
+`1` and `'1'`, but not `1.0`, `' 1'` or `'01'`. A case with the value `0` is a case like others. An empty text, a boolean and a list are
 never a case.
 
 ### OneOfRule and NoneOfRule

@@ -303,6 +303,43 @@ class UnusualInputTest extends TestCase
         }
     }
 
+    /** Test that an enum with integer values accepts the integer and its plain decimal text only. */
+    #[Test]
+    public function integerEnumAcceptsPlainIntegersOnly(): void
+    {
+        $rule = new EnumRule(NumberForTest::class, NumberForTest::cases());
+
+        foreach ([0, 1, -5, '0', '1', '-5'] as $value) {
+            $this->assertTrue($rule->isValidFor($value), var_export($value, true));
+        }
+
+        $refused = [
+            1.0, 1.5, 0.0, '1.0', '1.5', ' 1', '1 ', "1\n", '1e0', '01', '+1', '-0', '-05', '0x1', '2', 2, '99999999999999999999',
+        ];
+        foreach ($refused as $value) {
+            $this->assertFalse($rule->isValidFor($value), var_export($value, true));
+
+            try {
+                new EnumRule(NumberForTest::class, [$value]);
+                $this->fail('The allowed value should be refused: ' . var_export($value, true));
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('is not a valid instance', $exception->getMessage());
+            }
+        }
+    }
+
+    /** Test that the text of an enum with text values is compared as it is. */
+    #[Test]
+    public function textEnumComparesTheWholeText(): void
+    {
+        $rule = new EnumRule(TextForTest::class, TextForTest::cases());
+
+        $this->assertTrue($rule->isValidFor('1'));
+        $this->assertTrue($rule->isValidFor(1));
+        $this->assertFalse($rule->isValidFor('01'));
+        $this->assertFalse($rule->isValidFor(' 1'));
+    }
+
     /**
      * Rules that need a date.
      *
@@ -354,6 +391,7 @@ enum NumberForTest: int
 {
     case ZERO = 0;
     case ONE = 1;
+    case MINUS_FIVE = -5;
 }
 
 /** An enum with text values. */
