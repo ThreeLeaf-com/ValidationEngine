@@ -31,8 +31,12 @@ Rule::create([/* ... */ 'parameters' => ['allowedValues' => ['US']]]);
 $parameters = $rule->parameters;
 ```
 
-`Rule::create()` still accepts a JSON-encoded object, and an object or collection with
-names. `json_decode()` on the array fails.
+`Rule::create()` still accepts a JSON-encoded object, and a collection, `Arrayable`,
+`JsonSerializable` or `stdClass` object with names. It refuses an object of another class:
+version 2.x stored its public properties. `json_decode()` on the array fails.
+
+`ValidatorService::runValidatorById()` looks for a UUID as an ID first, and then for the name.
+A UUID without hyphens is read as a name, so send the ID with hyphens.
 
 ## 3. Decide about the HTTP API
 
@@ -66,7 +70,8 @@ return [
 
 Otherwise the application does not start, Artisan commands included, and a `LogicException`
 gives the reason. If this happens with the file in place, an old configuration cache is the
-cause: delete `bootstrap/cache/config.php`. Middleware that `withoutMiddleware()` removes does not count.
+cause: delete `bootstrap/cache/config.php`. Middleware that `withoutMiddleware()` removes does not
+count.
 
 Second, clear the route cache immediately after you install version 3:
 
@@ -119,8 +124,15 @@ Do this only if your application uses the HTTP API.
 - Expect an object in every response too, also for a rule from 2.x. Remove
   `JSON.parse(rule.parameters)` from your client.
 - Text in `parameters`, and the data that you send to `/validators/validate`, is used as you
-  send it. The API does not remove spaces, and an empty string stays an empty string. This applies to a JSON body
+  send it. The API does not remove spaces, and an empty string stays an empty string. A value
+  such as `" US "` can therefore get another result than in 2.x. This applies to a JSON body
   only: Laravel changes the text of form fields before the package reads them.
+- If middleware of your application sets a trusted value in the request, use a key that a
+  client cannot send, or refuse a request that contains the key. When a client sends the same
+  value with spaces around it, the rule judges the text of the client, so a rule that refuses
+  exactly this value can accept it.
+- Expect `404` for `/validator-rules/{validator_id}/{rule_id}` when a part is not a UUID, and
+  `422` for `/validators/validate` without a usable `validator_id`.
 
 ## 5. Check the stored rules
 
@@ -129,11 +141,17 @@ twice. Some rules with bad data stop working instead of giving a wrong result:
 
 - a rule with a parameter name that its class does not have, for example `dayOfWeek` for
   `DaysOfWeekRule`, which needs `daysOfWeek`
+- a rule whose parameters are a list with values, not an object. In 2.x, it used the default
+  values.
 - a rule with an unknown day or timezone
+- a `TimesOfDayRule` with an unknown name in a time range
+- an `EnumRule` with `true` or `false` in `allowedValues`. Write the value of the case.
 - a time rule with a start or end that is not in the format `HH:MM`. Write `09:00` for `9am`
   and for `09:00:00`, and `23:59` for `24:00`.
 
-`ValidatorService` throws an exception when it evaluates such a rule. List the rules
+`ValidatorService` throws an exception when it evaluates such a rule.
+`RuleService::compileRule()` returns `null` for it, and for a class that does not extend
+`ValidationEngineRule`: do not read `null` as "no check". List the rules
 immediately after the upgrade, for example in `php artisan tinker`. The message names the
 unknown parameters, or gives the first wrong value:
 
@@ -161,6 +179,24 @@ Rule::query()->get()->filter(
 
 `OneOfRule` and `NoneOfRule` read text such as `[a]` as a pattern, as in 2.x. See
 [Rule Types](docs/knowledge/features/rule-types.md).
+
+These rules get another result for some data, without a change to the rule:
+
+| Rule                            | Data                                                                                  | 2.x              | 3.0.0                               |
+| ------------------------------- | ------------------------------------------------------------------------------------- | ---------------- | ----------------------------------- |
+| `NoneOfRule`, pattern           | Text that cannot be compared: wrong encoding, or too many steps                       | accepted         | refused                             |
+| `NoneOfRule`, pattern           | A list or an object that is not text                                                  | error            | refused                             |
+| `OneOfRule`, pattern            | A list or an object that is not text                                                  | error            | no match with the pattern           |
+| Both, fixed text                | An object that converts to text, such as a `Stringable`                               | equal to no text | equal to the same text              |
+| `EnumRule`                      | `true`                                                                                | the value `1`    | refused                             |
+| `EnumRule`                      | `0` and `'0'`                                                                         | refused          | the case with this value            |
+| `EnumRule`                      | A case name that is not all in upper case: `Hearts` or `hearts` for the case `Hearts` | refused          | accepted                            |
+| `EnumRule`                      | A list with values, or an object that is not a case                                   | error            | refused                             |
+| `EnumRule`, integer enum        | Text that is not a number                                                             | error            | the case with this name, or refused |
+| `EnumRule`, enum without values | A case name                                                                           | error            | accepted                            |
+| Day and time rules              | `false`, an empty list, the text `0`                                                  | the current time | refused                             |
+| Day and time rules              | The number `0`                                                                        | the current time | the start of 1970                   |
+| Day rules                       | Text that is not a date, a list with values, or an object that is not a date          | error            | refused                             |
 
 Optional: to store every rule in the new format, correct the rules in that list
 first, then run:

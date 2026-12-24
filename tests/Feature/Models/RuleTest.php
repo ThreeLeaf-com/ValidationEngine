@@ -215,6 +215,29 @@ class RuleTest extends TestCase
         $this->assertSame('{"startTime":"09:00"}', DB::table(Rule::TABLE_NAME)->sole()->parameters);
     }
 
+    /** Test that the query of UPGRADE.md finds the time rules whose results change, and no time rule in the correct format. */
+    #[Test]
+    public function upgradeNotesQueryFindsUnpaddedTimes()
+    {
+        $notes = file_get_contents(__DIR__ . '/../../../UPGRADE.md');
+        $this->assertSame(1, preg_match("/preg_match\\('(.+)', json_encode/", $notes, $match), 'The notes should contain the query.');
+        $expected = [
+            '{"startTime":"9:00"}' => true,
+            '{"startTime":" 9:00 "}' => true,
+            '{"startTime":" 09:00"}' => true,
+            '{"startTime":"09:00 "}' => true,
+            '"{\"endTime\":\"9:00\"}"' => true,
+            '{"startTime":"09:00","endTime":"17:00"}' => false,
+            '{}' => false,
+        ];
+
+        foreach ($expected as $stored => $isFound) {
+            $rule = $this->storeRow($stored, DayTimeRule::class);
+            $this->assertSame($isFound, preg_match($match[1], json_encode($rule->parameters)) === 1, $stored);
+            $rule->instantiateRule();
+        }
+    }
+
     /** Test that an empty list from version 2.x, encoded once or twice, means no parameters. */
     #[Test]
     public function emptyListFromVersion2Loads()
