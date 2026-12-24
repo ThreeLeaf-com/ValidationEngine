@@ -39,10 +39,16 @@ therefore also present in the validated data.
 The data of a JSON body is judged as the client sent it. Laravel's `TrimStrings` and
 `ConvertEmptyStringsToNull` middleware does not change it, because `RawJsonBody` undoes their
 changes. A rule therefore gives the same result through the API and in PHP. A value that
-middleware of the application set or removed stays.
+middleware of the application set or removed stays. Form fields, and a key in the query
+string of a JSON request, keep the changes of the middleware.
+
+A fixed text of `NoneOfRule` therefore does not refuse the same text with other characters
+around it: `admin` in the list accepts `" admin "`. Use a pattern such as `/admin/`, or a list
+of permitted values with `OneOfRule`.
 
 There is one exception. When the client sends the value that your middleware sets, with
-spaces around it, the rule judges the text with the spaces. When your middleware sets `null`
+spaces, line ends or other characters that Laravel trims around it, the rule judges the text
+of the client. When your middleware sets `null`
 and the client sends blank text, the rule judges the blank text. The package cannot tell
 these cases apart. A rule that refuses exactly the value of your middleware can then accept
 the request. An application that sets a trusted value must therefore use a key that a client
@@ -63,7 +69,7 @@ validator" or "no active rule". The exception path logs the message with `Log::e
 generic string rather than the exception text.
 
 `doValidation` uses the base `Request` class, so it applies no form-request
-validation of its own. A missing `validator_id`, or one that is not UTF-8 text or an integer, gets
+validation of its own. A missing `validator_id`, or one that is not an integer or UTF-8 text without a NUL character, gets
 `422` with `{"success": false}`.
 
 ## Request validation for CRUD
@@ -75,7 +81,8 @@ validation of its own. A missing `validator_id`, or one that is not UTF-8 text o
 | `name`        | `bail`, `required`, `string`, `max:255`, unique on `v_validators` |
 | `description` | `bail`, `nullable`, `string`, `max:255`                           |
 
-Both limits are the lengths of the columns. Text that is not UTF-8 gets `422` too.
+Both limits are the lengths of the columns. Text that is not UTF-8 or
+contains a NUL character gets `422` too.
 
 On `PUT` or `PATCH` the uniqueness rule is rebuilt with `->ignore($validatorId)`,
 taken from the `validator` route parameter, so a validator can keep its own name

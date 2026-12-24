@@ -19,7 +19,7 @@ class RawJsonBody
      *
      * Only the effect of these two middleware classes is undone. A value that middleware of the application set, changed
      * or removed stays, because the client must not be able to replace it. There is one exception: when the text of the
-     * client, trimmed, is equal to the value that the application set, the client's text with its spaces is used. The
+     * client, trimmed, is equal to the value that the application set, the client's own text is used. The
      * same applies to blank text of the client when the application set null. The cases look the same here.
      *
      * @param Request      $request The request.

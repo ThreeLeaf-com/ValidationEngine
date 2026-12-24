@@ -285,6 +285,19 @@ class ValidatorRuleControllerTest extends TestCase
         $this->putJson($this->uri($link), $body + ['order_number' => $sameRule->order_number])->assertOk();
         $this->putJson($this->uri($link), $body + ['order_number' => $sameRule->order_number])->assertOk();
         $this->putJson($this->uri($link), $body + ['order_number' => 2147483647])->assertOk();
+
+        /* Another rule in another validator can have the same number, on POST and on PUT. */
+        $other = [
+            'active_status' => 'Active',
+            'validator_id' => Validator::factory()->create()->validator_id,
+            'rule_id' => Rule::factory()->create()->rule_id,
+            'order_number' => $sameValidator->order_number,
+        ];
+        $this->postJson('/api/validator-rules', $other)->assertCreated();
+        $this->putJson("/api/validator-rules/{$other['validator_id']}/{$other['rule_id']}", $other)->assertOk();
+        $this->postJson('/api/validator-rules', array_merge($other, ['rule_id' => Rule::factory()->create()->rule_id]))
+            ->assertStatus(422)
+            ->assertOnlyJsonValidationErrors('order_number');
     }
 
     /**

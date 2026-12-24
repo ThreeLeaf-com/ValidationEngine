@@ -13,6 +13,8 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   or 8.6.1 or later. Composer refuses an install on an older release, because the
   older releases do not have the
   [PHP security fixes of 17 December 2026](https://www.php.net/archive/2026.php#2026-12-17-1).
+  Composer compares `config.platform.php` when an application sets it. The value `8.3`
+  means 8.3.0, so Composer refuses the package: use the full number, for example `8.3.38`.
 - Laravel 12 is not supported. The package requires `laravel/framework` `^13.0`, so
   Composer refuses an install in a Laravel 12 application.
 - The API routes are off until the application turns them on with
@@ -49,8 +51,16 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   `Arrayable`, `JsonSerializable` or `stdClass` object with names is accepted, as in 2.x.
   Any other object is refused. Version 2.x stored its public properties.
 - `POST /validators/validate` judges the data of a JSON body as sent. In 2.x, the input
-  middleware of Laravel removed spaces and changed empty text to `null` first. A rule can
-  now refuse ` US ` where `US` is allowed.
+  middleware of Laravel first removed spaces, line ends and other characters that Laravel
+  trims, and changed empty text to `null`. This changes results in both directions:
+    - `OneOfRule` with the fixed text `US` accepted ` US ` before, and refuses it now.
+    - `NoneOfRule` with the fixed text `admin` refused ` admin ` before, and **accepts it now**.
+      The upgrade notes say what to do.
+
+  Form fields, and a key in the query string of a JSON request, are still trimmed.
+- `Rule::$rule_type` is stored without a leading backslash, and in the letter case that the
+  class declares. Version 2.x stored the text as written. Code that compares or searches
+  `rule_type` with a leading backslash does not find new rows.
 - The responses of the rules API contain `parameters` as a JSON object for every rule. For
   a rule that the 2.x API created, version 2.x returned a JSON-encoded string.
 - The rules API returns `422` for a parameter name that the rule class does not have.
@@ -73,6 +83,10 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   too many steps. In 2.x, the rule accepted such text.
 - `EnumRule` refuses `true` and `false`. Version 2.x read `true` as the value `1`. A rule with
   a boolean in `allowedValues` throws `InvalidArgumentException`.
+- `EnumRule` accepts for an enum with integer values only the integer and its plain decimal
+  text, for example `1` and `'1'`. Version 2.x also accepted `1.0`, `1.5`, `' 1'`, `'1e0'` and
+  `'01'` as the value `1`. A rule with such a value in `allowedValues` throws
+  `InvalidArgumentException`.
 - `OneOfRule` and `NoneOfRule` compare an object that converts to text, such as a Laravel
   `Stringable`, with a fixed text. In 2.x, it was equal to no text.
 - The day and time rules refuse `false`, an empty list and the text `0`. Version 2.x read
@@ -121,7 +135,7 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 - `POST /validators/validate` returns `422`, not `500`, when `validator_id` is missing or is
   not text. The validators and validator rules APIs return `422` for a list in place of a
   value, for an `order_number` above 2147483647, and for a `name` or `description` that is
-  not UTF-8 text.
+  not UTF-8 text or contains a NUL character. The rules API does so for `attribute`.
 - `EnumRule` accepts a case with the value `0`.
 - `DayOfWeekRule`, `DaysOfWeekRule` and `DayTimeRule` refuse a value that is not a date.
   Version 2.x raised an error.

@@ -53,6 +53,7 @@ class RuleInputTest extends TestCase
 
         return [
             'attribute is too long' => [['attribute' => str_repeat('a', 256)], 'attribute'],
+            'attribute contains a NUL character' => [['attribute' => "a\0b"], 'attribute'],
             'rule_type is not a class' => [['rule_type' => 'nope'], 'rule_type'],
             'rule_type is a class that is not a rule' => [['rule_type' => stdClass::class], 'rule_type'],
             'rule_type is a model' => [['rule_type' => Rule::class], 'rule_type'],
@@ -316,6 +317,35 @@ class RuleInputTest extends TestCase
         $this->validate(' padded ')->assertOk();
         $this->validate('padded')->assertStatus(422);
         $this->validate(null)->assertStatus(422);
+    }
+
+    /** Test the upgrade advice for a fixed text in a deny list: padded text is another text, and a pattern finds it. */
+    #[Test]
+    public function paddedTextIsNotTheRefusedText()
+    {
+        $rule = Rule::create(['attribute' => 'subject', 'rule_type' => NoneOfRule::class, 'parameters' => ['disallowedValues' => ['admin']]]);
+        $this->attachToValidator($rule->rule_id);
+        $padded = [' admin ', "admin\n", "\u{200B}admin"];
+
+        $this->validate('admin')->assertStatus(422);
+        array_walk($padded, fn(string $value) => $this->validate($value)->assertOk());
+
+        $rule->update(['parameters' => ['disallowedValues' => ['/admin/']]]);
+        array_walk($padded, fn(string $value) => $this->validate($value)->assertStatus(422));
+
+        $rule->update(['rule_type' => OneOfRule::class, 'parameters' => ['allowedValues' => ['guest']]]);
+        array_walk($padded, fn(string $value) => $this->validate($value)->assertStatus(422));
+    }
+
+    /** Test that form fields and the query string of a JSON request are judged after the middleware trimmed them. */
+    #[Test]
+    public function formFieldsAndTheQueryAreStillTrimmed()
+    {
+        $rule = Rule::create(['attribute' => 'subject', 'rule_type' => NoneOfRule::class, 'parameters' => ['disallowedValues' => ['admin']]]);
+        $this->attachToValidator($rule->rule_id);
+
+        $this->post('/api/validators/validate', ['validator_id' => 'subject-validator', 'subject' => ' admin '])->assertStatus(422);
+        $this->postJson('/api/validators/validate?subject=%20admin%20', ['validator_id' => 'subject-validator'])->assertStatus(422);
     }
 
     /** Test that a client cannot replace a value that middleware of the application set, changed or removed. */
