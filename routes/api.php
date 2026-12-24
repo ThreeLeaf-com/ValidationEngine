@@ -18,7 +18,8 @@ Route::middleware([RouteProtection::class, SubstituteBindings::class])->group(fu
     Route::apiResource('validators', ValidatorController::class);
     Route::post('/validators/validate', [ValidatorController::class, 'doValidation']);
 
-    Route::prefix('validator-rules')->group(function () {
+    /* Another text in the path is not found. Without this, PostgreSQL raises an error for it. */
+    Route::prefix('validator-rules')->whereUuid(['validator_id', 'rule_id'])->group(function () {
         Route::get('/', [ValidatorRuleController::class, 'index']);
         Route::post('/', [ValidatorRuleController::class, 'store']);
         Route::get('{validator_id}/{rule_id}', [ValidatorRuleController::class, 'show']);

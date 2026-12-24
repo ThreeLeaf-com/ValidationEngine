@@ -109,10 +109,10 @@ class RuleTest extends TestCase
             'parameters' => ['enumClass' => DayOfWeek::class],
         ]);
 
-        $this->assertDatabaseHas('v_rules', [
-            'rule_id' => $rule->rule_id,
-            'parameters' => '{"enumClass":"ThreeLeaf\\\\ValidationEngine\\\\Enums\\\\DayOfWeek"}',
-        ]);
+        $this->assertSame(
+            '{"enumClass":"ThreeLeaf\\\\ValidationEngine\\\\Enums\\\\DayOfWeek"}',
+            DB::table(Rule::TABLE_NAME)->sole()->parameters,
+        );
     }
 
     /** Test {@link Rule::delete()}. */

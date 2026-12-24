@@ -3,6 +3,8 @@
 namespace Tests\Feature\Services;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Mockery;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\TestCase;
@@ -114,26 +116,72 @@ class ValidatorServiceTest extends TestCase
         $this->assertFalse($isValid, 'The validation should fail with a non-existent validator.');
     }
 
-    /** Test {@link ValidatorService::runValidator()} with inactive validator. */
+    /** Test that an inactive validator accepts nothing, by ID and by name, although its active rule accepts the data. */
     #[Test]
-    public function runValidatorWithInactiveValidator()
+    public function inactiveValidatorAcceptsNothing()
     {
-        $validator = Validator::create([
-            'validator_id' => 'inactive-uuid',
-            'name' => 'InactiveValidator',
-            'active_status' => ActiveStatus::INACTIVE,
+        $validator = $this->validatorThatAccepts('InactiveValidator');
+        $data = ['time' => '2026-09-07 10:00:00'];
+        $this->assertTrue($this->validatorService->runValidatorById($validator->validator_id, $data));
+        $this->assertTrue($this->validatorService->runValidatorById('InactiveValidator', $data));
+
+        $validator->update(['active_status' => ActiveStatus::INACTIVE]);
+
+        $this->assertFalse($this->validatorService->runValidatorById($validator->validator_id, $data));
+        $this->assertFalse($this->validatorService->runValidatorById('InactiveValidator', $data));
+    }
+
+    /** Test that a name does not reach the ID column, which some databases compare with UUIDs only. */
+    #[Test]
+    public function nameIsNotComparedWithTheId()
+    {
+        $this->validatorThatAccepts('StateValidator');
+        DB::enableQueryLog();
+
+        $this->validatorService->runValidatorById('StateValidator', []);
+
+        $this->assertStringNotContainsString('validator_id', DB::getQueryLog()[0]['query']);
+        $this->assertSame(['Active', 'StateValidator'], array_slice(DB::getQueryLog()[0]['bindings'], 0, 2));
+    }
+
+    /** Test that an ID wins over another validator that has this ID as its name. */
+    #[Test]
+    public function idWinsOverAName()
+    {
+        $validator = $this->validatorThatAccepts('Original');
+        Validator::create(['name' => $validator->validator_id]);
+
+        $this->assertTrue($this->validatorService->runValidatorById($validator->validator_id, []));
+    }
+
+    /** Test that a name in the form of a UUID is found. */
+    #[Test]
+    public function uuidCanBeAName()
+    {
+        $name = Str::uuid()->toString();
+        $this->validatorThatAccepts($name);
+
+        $this->assertTrue($this->validatorService->runValidatorById($name, []));
+    }
+
+    /**
+     * Create an active validator with one active rule that accepts every date.
+     *
+     * @param string $name The name.
+     *
+     * @return Validator The validator.
+     */
+    private function validatorThatAccepts(string $name): Validator
+    {
+        $validator = Validator::create(['name' => $name, 'active_status' => ActiveStatus::ACTIVE]);
+        $rule = Rule::create(['attribute' => 'time', 'rule_type' => DayTimeRule::class]);
+        ValidatorRule::create([
+            'validator_id' => $validator->validator_id,
+            'rule_id' => $rule->rule_id,
+            'active_status' => ActiveStatus::ACTIVE,
         ]);
 
-        // Mock the RuleService, but it shouldn't be called since the validator is inactive
-        $ruleServiceMock = Mockery::mock(RuleService::class);
-        $ruleServiceMock->shouldNotReceive('validateRules');
-
-        $this->app->instance(RuleService::class, $ruleServiceMock);
-
-        $this->validatorService = $this->app->make(ValidatorService::class);
-
-        $isValid = $this->validatorService->runValidatorById($validator->validator_id, ['name' => 'value']);
-        $this->assertFalse($isValid, 'The validation should fail because the validator is inactive.');
+        return $validator;
     }
 
     protected function setUp(): void

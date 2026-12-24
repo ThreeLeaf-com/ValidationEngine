@@ -42,12 +42,14 @@ changes. A rule therefore gives the same result through the API and in PHP. A va
 middleware of the application set or removed stays.
 
 There is one exception. When the client sends the value that your middleware sets, with
-spaces around it, the rule judges the text with the spaces: the two cases look the same to
-the package. An application that sets a trusted value must therefore use a key that a client
+spaces around it, the rule judges the text with the spaces. When your middleware sets `null`
+and the client sends blank text, the rule judges the blank text. The package cannot tell
+these cases apart. An application that sets a trusted value must therefore use a key that a client
 cannot send, or refuse a request that contains the key.
 
-`runValidatorById` matches the value against either `validator_id` or `name`,
-and requires `active_status` to be `Active`.
+`runValidatorById` looks for an active validator with this ID, and then for one with this
+name. Text that is not a UUID with hyphens is compared with the name only, because PostgreSQL raises an
+error when it compares a UUID column with other text.
 
 | Outcome                                                         | Status | Body                                                   |
 | --------------------------------------------------------------- | ------ | ------------------------------------------------------ |
@@ -60,17 +62,19 @@ validator" or "no active rule". The exception path logs the message with `Log::e
 generic string rather than the exception text.
 
 `doValidation` uses the base `Request` class, so it applies no form-request
-validation of its own. A request with no `validator_id` reaches the service as
-`null`.
+validation of its own. A missing `validator_id`, or one that is not UTF-8 text or an integer, gets
+`422` with `{"success": false}`.
 
 ## Request validation for CRUD
 
 `store` and `update` take `ValidatorRequest`:
 
-| Field         | Rules                                                     |
-| ------------- | --------------------------------------------------------- |
-| `name`        | `required`, `string`, `max:255`, unique on `v_validators` |
-| `description` | `nullable\|string\|max:1000`                              |
+| Field         | Rules                                                             |
+| ------------- | ----------------------------------------------------------------- |
+| `name`        | `bail`, `required`, `string`, `max:255`, unique on `v_validators` |
+| `description` | `bail`, `nullable`, `string`, `max:255`                           |
+
+Both limits are the lengths of the columns. Text that is not UTF-8 gets `422` too.
 
 On `PUT` or `PATCH` the uniqueness rule is rebuilt with `->ignore($validatorId)`,
 taken from the `validator` route parameter, so a validator can keep its own name
