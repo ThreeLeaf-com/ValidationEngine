@@ -281,8 +281,12 @@ class ValidatorController extends Controller
         $validator_id = $request->input('validator_id');
         $data = RawJsonBody::restore($request, $request->all());
 
+        if (!is_string($validator_id) && !is_int($validator_id)) {
+            return response()->json(['success' => false], HttpCodes::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         try {
-            $isValid = $this->validatorService->runValidatorById($validator_id, $data);
+            $isValid = $this->validatorService->runValidatorById((string)$validator_id, $data);
             if ($isValid) {
                 return response()->json(['success' => true], HttpCodes::HTTP_OK);
             } else {

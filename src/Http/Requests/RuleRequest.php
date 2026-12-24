@@ -57,11 +57,7 @@ class RuleRequest extends FormRequest
                 'bail',
                 'required',
                 'string',
-                function (string $attribute, mixed $value, Closure $fail): void {
-                    if (!mb_check_encoding($value, 'UTF-8')) {
-                        $fail('The attribute must be valid UTF-8 text.');
-                    }
-                },
+                new Utf8Text(),
                 'max:255',
             ],
             'rule_type' => [

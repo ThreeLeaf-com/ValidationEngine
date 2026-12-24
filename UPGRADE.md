@@ -113,6 +113,9 @@ Do this only if your application uses the HTTP API.
 - Send every parameter in each `PUT` and `PATCH` request. An update without
   `parameters` clears the stored value.
 - Expect `422` for a parameter name that the rule class does not have.
+- Send a validator `description` of at most 255 characters. The column holds 255 characters,
+  as in 2.x, so there is no migration. SQLite does not check the length: when such a row has a
+  longer text, shorten it before you update the validator through the API.
 - Expect an object in every response too, also for a rule from 2.x. Remove
   `JSON.parse(rule.parameters)` from your client.
 - Text in `parameters`, and the data that you send to `/validators/validate`, is used as you

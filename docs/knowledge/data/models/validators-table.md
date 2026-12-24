@@ -50,9 +50,9 @@ Both use `belongsToMany(Rule::class, 'v_validator_rules', 'validator_id', 'rule_
 
 ## Lookup by name
 
-`ValidatorService::runValidatorById()` accepts a value that matches **either**
-`validator_id` or `name`, and additionally requires `active_status` to be
-`Active`. An inactive validator is therefore not found rather than found and
+`ValidatorService::runValidatorById()` accepts a `validator_id` or a `name`, and
+requires `active_status` to be `Active`. A UUID is looked up as an ID first, and then as a
+name. An inactive validator is therefore not found rather than found and
 skipped.
 
 # Examples

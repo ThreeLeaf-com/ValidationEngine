@@ -22,7 +22,8 @@ key is composite. They sit under a `validator-rules` prefix.
 
 There is no route-model binding. `show`, `update`, and `destroy` receive the two
 UUIDs as plain `string` arguments and look the row up themselves, because the
-composite key defeats Eloquent's single-key `find()` — see
+composite key defeats Eloquent's single-key `find()`. A path in which one part is not a
+UUID does not match a route, and gets `404`. See
 [Composite-Key Models](/features/composite-key-models.md) and
 [`v_validator_rules`](/data/models/validator-rules-table.md). The host
 application protects these routes; see [Route Protection](/security/route-protection.md).
@@ -33,10 +34,10 @@ application protects these routes; see [Route Protection](/security/route-protec
 
 Always applied:
 
-| Field           | Rules                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `order_number`  | `required`, `integer`, `min:1`, unique on `v_validator_rules` **where** `validator_id` matches, ignoring the current `rule_id` |
-| `active_status` | `required`, `string`, must be a valid `ActiveStatus` enum value                                                                |
+| Field           | Rules                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `order_number`  | `required`, `integer`, `min:1`, `max:2147483647`, unique on `v_validator_rules` **where** `validator_id` matches, ignoring the current `rule_id` |
+| `active_status` | `required`, `string`, must be a valid `ActiveStatus` enum value                                                                                  |
 
 The `order_number` uniqueness is scoped to a single validator, so two different
 validators may each have a rule at position 1.

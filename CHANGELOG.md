@@ -78,6 +78,13 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 - The day and time rules refuse `false`, an empty list and the text `0`. Version 2.x read
   them as the current time. The number `0` is the start of 1970, as other numbers are
   timestamps. A missing value still means the current time.
+- The API refuses a validator `description` of more than 255 characters with `422`. The
+  column holds 255. Version 2.x permitted 1000, and MariaDB, MySQL in strict mode and
+  PostgreSQL then answered `500`.
+- `ValidatorService::runValidatorById()` looks for an ID first, and then for a name. Text that
+  is not a UUID with hyphens is compared with the name only.
+- The paths `/validator-rules/{validator_id}/{rule_id}` answer `404` when one part is not a
+  UUID.
 - A stored rule whose parameters are a list with values throws
   `InvalidArgumentException`. In 2.x, a list that was encoded once was ignored, and
   the rule used its defaults.
@@ -109,6 +116,12 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   of an enum case, for example `Monday`, is converted to the case.
 - `EnumRule` works with an enum that has no values, and refuses a list, or text for an
   enum with integer values, instead of raising an error.
+- `runValidatorById()` finds a validator by its name on PostgreSQL. Version 2.x raised an
+  error there.
+- `POST /validators/validate` returns `422`, not `500`, when `validator_id` is missing or is
+  not text. The validators and validator rules APIs return `422` for a list in place of a
+  value, for an `order_number` above 2147483647, and for a `name` or `description` that is
+  not UTF-8 text.
 - `EnumRule` accepts a case with the value `0`.
 - `DayOfWeekRule`, `DaysOfWeekRule` and `DayTimeRule` refuse a value that is not a date.
   Version 2.x raised an error.
