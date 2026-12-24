@@ -47,6 +47,7 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 - `Rule::create()` and `update()` throw `InvalidArgumentException` when
   `parameters` is a list with values, a number, or text that is not a JSON object. An
   `Arrayable`, `JsonSerializable` or `stdClass` object with names is accepted, as in 2.x.
+  Any other object is refused. Version 2.x stored its public properties.
 - `POST /validators/validate` judges the data of a JSON body as sent. In 2.x, the input
   middleware of Laravel removed spaces and changed empty text to `null` first. A rule can
   now refuse ` US ` where `US` is allowed.

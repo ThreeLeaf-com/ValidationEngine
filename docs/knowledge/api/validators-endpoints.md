@@ -39,7 +39,12 @@ therefore also present in the validated data.
 The data of a JSON body is judged as the client sent it. Laravel's `TrimStrings` and
 `ConvertEmptyStringsToNull` middleware does not change it, because `RawJsonBody` undoes their
 changes. A rule therefore gives the same result through the API and in PHP. A value that
-middleware of the application set or removed stays: the client cannot replace it.
+middleware of the application set or removed stays.
+
+There is one exception. When the client sends the value that your middleware sets, with
+spaces around it, the rule judges the text with the spaces: the two cases look the same to
+the package. An application that sets a trusted value must therefore use a key that a client
+cannot send, or refuse a request that contains the key.
 
 `runValidatorById` matches the value against either `validator_id` or `name`,
 and requires `active_status` to be `Active`.

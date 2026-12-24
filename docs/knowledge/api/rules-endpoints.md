@@ -55,7 +55,8 @@ answers a refused body with a redirect.
 - Laravel's `TrimStrings` and `ConvertEmptyStringsToNull` middleware changes text deep
   inside an array, and `""` and `null` are different values for `OneOfRule` and `NoneOfRule`.
   `RawJsonBody` undoes these two changes: it compares each value with the raw JSON body. A
-  value that middleware of the application set, changed or removed stays as it is. The text
+  value that middleware of the application set, changed or removed stays as it is, unless it
+  is equal to the trimmed text of the client. The text
   of form fields cannot be recovered, so send JSON.
 - An enum argument takes the value of the case, for example `"Monday"`.
 
