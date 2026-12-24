@@ -44,7 +44,8 @@ middleware of the application set or removed stays.
 There is one exception. When the client sends the value that your middleware sets, with
 spaces around it, the rule judges the text with the spaces. When your middleware sets `null`
 and the client sends blank text, the rule judges the blank text. The package cannot tell
-these cases apart. An application that sets a trusted value must therefore use a key that a client
+these cases apart. A rule that refuses exactly the value of your middleware can then accept
+the request. An application that sets a trusted value must therefore use a key that a client
 cannot send, or refuse a request that contains the key.
 
 `runValidatorById` looks for an active validator with this ID, and then for one with this
