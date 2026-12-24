@@ -62,7 +62,7 @@ validator" or "no active rule". The exception path logs the message with `Log::e
 generic string rather than the exception text.
 
 `doValidation` uses the base `Request` class, so it applies no form-request
-validation of its own. A missing `validator_id`, or one that is not text or an integer, gets
+validation of its own. A missing `validator_id`, or one that is not UTF-8 text or an integer, gets
 `422` with `{"success": false}`.
 
 ## Request validation for CRUD

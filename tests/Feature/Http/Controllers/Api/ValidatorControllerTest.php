@@ -4,6 +4,7 @@ namespace Tests\Feature\Http\Controllers\Api;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Response as HttpCodes;
@@ -238,6 +239,10 @@ class ValidatorControllerTest extends TestCase
         foreach ([[], ['validator_id' => null], ['validator_id' => ['a']], ['validator_id' => true], ['validator_id' => 'unknown']] as $body) {
             $this->postJson('/api/validators/validate', $body)->assertStatus(422)->assertExactJson(['success' => false]);
         }
+
+        DB::enableQueryLog();
+        $this->post('/api/validators/validate', ['validator_id' => "\xFF"])->assertStatus(422)->assertExactJson(['success' => false]);
+        $this->assertSame([], DB::getQueryLog(), 'Text that is not UTF-8 should not reach the database.');
     }
 
     /** Test that the data to judge can also be form fields or a part of the query string. */

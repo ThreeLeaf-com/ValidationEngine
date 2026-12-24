@@ -281,7 +281,9 @@ class ValidatorController extends Controller
         $validator_id = $request->input('validator_id');
         $data = RawJsonBody::restore($request, $request->all());
 
-        if (!is_string($validator_id) && !is_int($validator_id)) {
+        /* A database server raises an error for a name that is not UTF-8. */
+        $isName = is_int($validator_id) || (is_string($validator_id) && mb_check_encoding($validator_id, 'UTF-8'));
+        if (!$isName) {
             return response()->json(['success' => false], HttpCodes::HTTP_UNPROCESSABLE_ENTITY);
         }
 
