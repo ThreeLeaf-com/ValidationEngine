@@ -282,7 +282,7 @@ class ValidatorController extends Controller
         $validator_id = $request->input('validator_id');
         $data = RawJsonBody::restore($request, $request->all());
 
-        /* No validator has a name that a database cannot hold, and a search for one can raise an error or find another name. */
+        /* A database server can raise an error for such a name, or find a validator with another name. */
         $isName = is_int($validator_id) || (is_string($validator_id) && Utf8Text::isStorable($validator_id));
         if (!$isName) {
             return response()->json(['success' => false], HttpCodes::HTTP_UNPROCESSABLE_ENTITY);

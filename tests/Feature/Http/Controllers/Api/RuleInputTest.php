@@ -330,11 +330,38 @@ class RuleInputTest extends TestCase
         $this->validate('admin')->assertStatus(422);
         array_walk($padded, fn(string $value) => $this->validate($value)->assertOk());
 
+        $rule->update(['parameters' => ['disallowedValues' => ['/^admin$/']]]);
+        $this->validate(' admin ')->assertOk();
+
         $rule->update(['parameters' => ['disallowedValues' => ['/admin/']]]);
         array_walk($padded, fn(string $value) => $this->validate($value)->assertStatus(422));
 
         $rule->update(['rule_type' => OneOfRule::class, 'parameters' => ['allowedValues' => ['guest']]]);
         array_walk($padded, fn(string $value) => $this->validate($value)->assertStatus(422));
+    }
+
+    /** Test the upgrade advice for a refused empty value, and for a fixed text with special characters. */
+    #[Test]
+    public function patternsOfTheUpgradeNotesRefuseTheText()
+    {
+        $rule = Rule::create(['attribute' => 'subject', 'rule_type' => NoneOfRule::class, 'parameters' => ['disallowedValues' => [null]]]);
+        $this->attachToValidator($rule->rule_id);
+        $this->validate(null)->assertStatus(422);
+        $this->validate('')->assertOk();
+
+        $rule->update(['parameters' => ['disallowedValues' => ['/^\s*$/']]]);
+        foreach ([null, '', ' ', "\n"] as $value) {
+            $this->validate($value)->assertStatus(422);
+        }
+        $this->validate('x')->assertOk();
+
+        $rule->update(['parameters' => ['disallowedValues' => ['/N/A/']]]);
+        $this->validate('N/A')->assertOk();
+
+        $pattern = '/' . preg_quote('N/A', '/') . '/';
+        $this->assertSame('/N\/A/', $pattern);
+        $rule->update(['parameters' => ['disallowedValues' => [$pattern]]]);
+        $this->validate(' N/A ')->assertStatus(422);
     }
 
     /** Test that form fields and the query string of a JSON request are judged after the middleware trimmed them. */

@@ -42,9 +42,10 @@ changes. A rule therefore gives the same result through the API and in PHP. A va
 middleware of the application set or removed stays. Form fields, and a key in the query
 string of a JSON request, keep the changes of the middleware.
 
-A fixed text of `NoneOfRule` therefore does not refuse the same text with other characters
-around it: `admin` in the list accepts `" admin "`. Use a pattern such as `/admin/`, or a list
-of permitted values with `OneOfRule`.
+`NoneOfRule` therefore does not refuse a refused text with spaces or line ends around it: the
+entries `admin` and `/^admin$/` accept `" admin "`. Use a pattern without anchors, such as
+`/admin/`, or a list of permitted values with `OneOfRule`. Escape a fixed text with
+`preg_quote()` when you make a pattern of it: a pattern that is not valid is a fixed text.
 
 There is one exception. When the client sends the value that your middleware sets, with
 spaces, line ends or other characters that Laravel trims around it, the rule judges the text

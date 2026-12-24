@@ -53,9 +53,12 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 - `POST /validators/validate` judges the data of a JSON body as sent. In 2.x, the input
   middleware of Laravel first removed spaces, line ends and other characters that Laravel
   trims, and changed empty text to `null`. This changes results in both directions:
-    - `OneOfRule` with the fixed text `US` accepted ` US ` before, and refuses it now.
-    - `NoneOfRule` with the fixed text `admin` refused ` admin ` before, and **accepts it now**.
-      The upgrade notes say what to do.
+    - `OneOfRule` with `US` or `/^US$/` accepted ` US ` before, and refuses it now. `EnumRule`
+      refuses a value with spaces around it too, and the day and time rules refuse a text of
+      spaces, which meant the current time.
+    - `NoneOfRule` with `admin` or `/^admin$/` refused ` admin ` before, and **accepts it now**.
+      In the same way, the entry `null` accepts an empty text now. The upgrade notes say what
+      to do.
 
   Form fields, and a key in the query string of a JSON request, are still trimmed.
 - `Rule::$rule_type` is stored without a leading backslash, and in the letter case that the
@@ -135,7 +138,8 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 - `POST /validators/validate` returns `422`, not `500`, when `validator_id` is missing or is
   not text. The validators and validator rules APIs return `422` for a list in place of a
   value, for an `order_number` above 2147483647, and for a `name` or `description` that is
-  not UTF-8 text or contains a NUL character. The rules API does so for `attribute`.
+  not UTF-8 text or contains a NUL character. The rules API does so for `attribute`. A stored validator with a
+  NUL character in its name is found by its ID only.
 - `EnumRule` accepts a case with the value `0`.
 - `DayOfWeekRule`, `DaysOfWeekRule` and `DayTimeRule` refuse a value that is not a date.
   Version 2.x raised an error.
