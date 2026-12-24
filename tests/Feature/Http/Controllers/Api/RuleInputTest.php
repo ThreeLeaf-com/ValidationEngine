@@ -336,7 +336,8 @@ class RuleInputTest extends TestCase
         $rule->update(['parameters' => ['disallowedValues' => ['/admin/']]]);
         array_walk($padded, fn(string $value) => $this->validate($value)->assertStatus(422));
 
-        $rule->update(['rule_type' => OneOfRule::class, 'parameters' => ['allowedValues' => ['guest']]]);
+        $rule->update(['rule_type' => OneOfRule::class, 'parameters' => ['allowedValues' => ['admin']]]);
+        $this->validate('admin')->assertOk();
         array_walk($padded, fn(string $value) => $this->validate($value)->assertStatus(422));
     }
 
@@ -349,8 +350,8 @@ class RuleInputTest extends TestCase
         $this->validate(null)->assertStatus(422);
         $this->validate('')->assertOk();
 
-        $rule->update(['parameters' => ['disallowedValues' => ['/^\s*$/']]]);
-        foreach ([null, '', ' ', "\n"] as $value) {
+        $rule->update(['parameters' => ['disallowedValues' => ['/^[\s\p{Z}\p{C}]*$/u']]]);
+        foreach ([null, '', ' ', "\n", "\0", "\u{A0}", "\u{200B}", "\u{3000}", "\u{FEFF}"] as $value) {
             $this->validate($value)->assertStatus(422);
         }
         $this->validate('x')->assertOk();
@@ -362,6 +363,9 @@ class RuleInputTest extends TestCase
         $this->assertSame('/N\/A/', $pattern);
         $rule->update(['parameters' => ['disallowedValues' => [$pattern]]]);
         $this->validate(' N/A ')->assertStatus(422);
+
+        /* The JSON text of the notes, with each backslash written twice, contains the same pattern. */
+        $this->assertSame($pattern, json_decode('"/N\\\\/A/"'));
     }
 
     /** Test that form fields and the query string of a JSON request are judged after the middleware trimmed them. */

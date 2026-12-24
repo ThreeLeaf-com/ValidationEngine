@@ -124,7 +124,7 @@ Do this only if your application uses the HTTP API.
   longer text, shorten it before you update the validator through the API.
 - Expect `rule_type` without a leading backslash in the responses for new and changed rules.
 - Expect `422` for a `name`, `description` or `attribute` that contains a NUL character inside the
-  text. A stored validator with such a name is found by its ID only.
+  text. A stored validator with such a name is found through the API by its ID only.
 - Expect an object in every response too, also for a rule from 2.x. Remove
   `JSON.parse(rule.parameters)` from your client.
 - Text in `parameters`, and the data that you send to `/validators/validate`, is used as you
@@ -138,10 +138,12 @@ Do this only if your application uses the HTTP API.
       accepts `" admin "`. Use a pattern without anchors: `/admin/` refuses each text that
       contains `admin`.
     - The entry `null` accepts `""`, and the pattern `/^$/` accepts `" "`. Use the pattern
-      `/^\s*$/`, which refuses a missing value, an empty text and spaces.
+      `/^[\s\p{Z}\p{C}]*$/u`. It refuses a missing value, an empty text, and a text of spaces,
+      line ends and other separator or control characters only.
 
     Escape special characters when you write a fixed text as a pattern, for example with
-    `'/' . preg_quote($text, '/') . '/'`: `N/A` becomes `/N\/A/`. A pattern that is not valid,
+    `'/' . preg_quote($text, '/') . '/'`: `N/A` becomes `/N\/A/`. In a JSON text, write each
+    backslash twice: `"/N\\/A/"`. A pattern that is not valid,
     such as `/N/A/`, is a fixed text and refuses nothing else. Test each new rule with a value
     that it must refuse. If you know all permitted values, use `OneOfRule` with fixed texts: it
     refuses padded text.
@@ -202,26 +204,26 @@ Rule::query()->get()->filter(
 
 These rules get another result for some data, without a change to the rule:
 
-| Rule                                                           | Data                                                                                                                        | 2.x              | 3.0.0                                |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------ |
-| `NoneOfRule`, pattern                                          | Text that cannot be compared: wrong encoding, or too many steps                                                             | accepted         | refused                              |
-| `NoneOfRule`, pattern                                          | A list or an object that is not text                                                                                        | error            | refused                              |
-| `OneOfRule`, pattern                                           | A list or an object that is not text                                                                                        | error            | no match with the pattern            |
-| Both, fixed text                                               | An object that converts to text, such as a `Stringable`                                                                     | equal to no text | equal to the same text               |
-| `NoneOfRule`, JSON body of the API                             | A refused text with characters that Laravel trims around it: `" admin "` for `admin` or `/^admin$/`, `""` for `null`        | refused          | **accepted**: see step 4             |
-| `OneOfRule` and `EnumRule`, JSON body of the API               | A permitted value with such characters around it: `" US "` for `US` or `/^US$/`, `" Active "` for `Active`, `""` for `null` | accepted         | refused: trim the text in the client |
-| `OneOfRule`, pattern that permits spaces, JSON body of the API | Spaces only: `" "` for `/^[A-Z ]+$/`                                                                                        | refused          | accepted                             |
-| Day and time rules, JSON body of the API                       | Spaces or line ends only                                                                                                    | the current time | refused                              |
-| `EnumRule`                                                     | `true`                                                                                                                      | the value `1`    | refused                              |
-| `EnumRule`, integer enum                                       | A number in another form: `1.0`, `1.5`, `' 1'`, `'1e0'`, `'01'`                                                             | the value `1`    | refused                              |
-| `EnumRule`                                                     | `0` and `'0'`                                                                                                               | refused          | the case with this value             |
-| `EnumRule`                                                     | A case name that is not all in upper case: `Hearts` or `hearts` for the case `Hearts`                                       | refused          | accepted                             |
-| `EnumRule`                                                     | A list with values, or an object that is not a case                                                                         | error            | refused                              |
-| `EnumRule`, integer enum                                       | Text that is not a number in any form                                                                                       | error            | the case with this name, or refused  |
-| `EnumRule`, enum without values                                | A case name                                                                                                                 | error            | accepted                             |
-| Day and time rules                                             | `false`, an empty list, the text `0`                                                                                        | the current time | refused                              |
-| Day and time rules                                             | The number `0`                                                                                                              | the current time | the start of 1970                    |
-| Day rules                                                      | Text that is not a date, a list with values, or an object that is not a date                                                | error            | refused                              |
+| Rule                                                           | Data                                                                                                                        | 2.x              | 3.0.0                                                                   |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------- |
+| `NoneOfRule`, pattern                                          | Text that cannot be compared: wrong encoding, or too many steps                                                             | accepted         | refused                                                                 |
+| `NoneOfRule`, pattern                                          | A list or an object that is not text                                                                                        | error            | refused                                                                 |
+| `OneOfRule`, pattern                                           | A list or an object that is not text                                                                                        | error            | no match with the pattern                                               |
+| Both, fixed text                                               | An object that converts to text, such as a `Stringable`                                                                     | equal to no text | equal to the same text                                                  |
+| `NoneOfRule`, JSON body of the API                             | A refused text with characters that Laravel trims around it: `" admin "` for `admin` or `/^admin$/`, `""` for `null`        | refused          | **accepted**: see step 4                                                |
+| `OneOfRule` and `EnumRule`, JSON body of the API               | A permitted value with such characters around it: `" US "` for `US` or `/^US$/`, `" Active "` for `Active`, `""` for `null` | accepted         | refused: trim the text in the client, and send `null` for an empty text |
+| `OneOfRule`, pattern that permits spaces, JSON body of the API | Spaces only: `" "` for `/^[A-Z ]+$/`                                                                                        | refused          | accepted                                                                |
+| Day and time rules, JSON body of the API                       | Spaces or line ends only                                                                                                    | the current time | refused                                                                 |
+| `EnumRule`                                                     | `true`                                                                                                                      | the value `1`    | refused                                                                 |
+| `EnumRule`, integer enum                                       | A number in another form: `1.0`, `1.5`, `' 1'`, `'1e0'`, `'01'`                                                             | the value `1`    | refused                                                                 |
+| `EnumRule`                                                     | `0` and `'0'`                                                                                                               | refused          | the case with this value                                                |
+| `EnumRule`                                                     | A case name that is not all in upper case: `Hearts` or `hearts` for the case `Hearts`                                       | refused          | accepted                                                                |
+| `EnumRule`                                                     | A list with values, or an object that is not a case                                                                         | error            | refused                                                                 |
+| `EnumRule`, integer enum                                       | Text that is not a number in any form                                                                                       | error            | the case with this name, or refused                                     |
+| `EnumRule`, enum without values                                | A case name                                                                                                                 | error            | accepted                                                                |
+| Day and time rules                                             | `false`, an empty list, the text `0`                                                                                        | the current time | refused                                                                 |
+| Day and time rules                                             | The number `0`                                                                                                              | the current time | the start of 1970                                                       |
+| Day rules                                                      | Text that is not a date, a list with values, or an object that is not a date                                                | error            | refused                                                                 |
 
 Optional: to store every rule in the new format, correct the rules in that list
 first, then run:

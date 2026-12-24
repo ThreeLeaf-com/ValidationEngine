@@ -139,7 +139,7 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   not text. The validators and validator rules APIs return `422` for a list in place of a
   value, for an `order_number` above 2147483647, and for a `name` or `description` that is
   not UTF-8 text or contains a NUL character. The rules API does so for `attribute`. A stored validator with a
-  NUL character in its name is found by its ID only.
+  NUL character in its name is found through the API by its ID only.
 - `EnumRule` accepts a case with the value `0`.
 - `DayOfWeekRule`, `DaysOfWeekRule` and `DayTimeRule` refuse a value that is not a date.
   Version 2.x raised an error.
