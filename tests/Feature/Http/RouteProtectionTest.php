@@ -2,9 +2,22 @@
 
 namespace Tests\Feature\Http;
 
+use Closure;
+use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Auth\Middleware\Authorize;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Middleware\HandleCors;
+use Illuminate\Http\Middleware\SetCacheHeaders;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
@@ -12,12 +25,16 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
-use ReflectionClassConstant;
 use Symfony\Component\HttpFoundation\Response as HttpCodes;
+use Symfony\Component\HttpFoundation\Response;
+use Tests\Feature\AllowEveryRequest;
 use Tests\Feature\TestCase;
+use ThreeLeaf\ValidationEngine\Http\Controllers\Api\RuleController;
 use ThreeLeaf\ValidationEngine\Http\Requests\RuleRequest;
 use ThreeLeaf\ValidationEngine\Http\Requests\ValidatorRequest;
 use ThreeLeaf\ValidationEngine\Http\Requests\ValidatorRuleRequest;
@@ -41,7 +58,10 @@ class RouteProtectionTest extends TestCase
     #[Test]
     public function defaultInstallRegistersNoRoutes()
     {
-        $this->assertSame(['enabled' => false, 'prefix' => 'api', 'middleware' => []], config('validation-engine.routes'));
+        $this->assertSame(
+            ['enabled' => false, 'prefix' => 'api', 'middleware' => [], 'protecting_middleware' => []],
+            config('validation-engine.routes'),
+        );
         $this->assertSame([], $this->packageRoutes());
         $this->getJson('/api/rules')->assertNotFound();
         $this->postJson('/api/validators', ['name' => 'Open'])->assertNotFound();
@@ -70,22 +90,20 @@ class RouteProtectionTest extends TestCase
         ];
     }
 
-    /** Test that no middleware of the list counts as protection. */
+    /** Test the values that turn the routes on, for example from an env() call in the published file. */
     #[Test]
-    public function listedMiddlewareDoesNotProtect()
+    #[DataProvider('enabledValues')]
+    public function routesAreOnWhenEnabledIsTrue(mixed $enabled)
     {
-        $listed = (new ReflectionClassConstant(RouteProtection::class, 'UNPROTECTED'))->getValue();
-        $this->assertContains('auth.session', $listed);
-        $this->assertContains(AuthenticateSession::class, $listed);
+        $this->bootPackage(['enabled' => $enabled, 'middleware' => self::PROTECTED]);
 
-        foreach ($listed as $name) {
-            try {
-                Route::middleware(['api', $name])->prefix('api')->group(self::ROUTE_FILE);
-                $this->fail("'$name' should not count as protection.");
-            } catch (LogicException) {
-                $this->assertSame([], $this->packageRoutes());
-            }
-        }
+        $this->assertNotEmpty($this->packageRoutes());
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function enabledValues(): array
+    {
+        return ['true' => [true], 'text true' => ['true'], 'text 1' => ['1'], 'number 1' => [1]];
     }
 
     /** Test that the application does not start with open routes. */
@@ -119,7 +137,23 @@ class RouteProtectionTest extends TestCase
             'rate limit subclass' => [['middleware' => [ThrottleRequestsWithRedis::class]]],
             'other letter case' => [['middleware' => ['API', strtolower(ThrottleRequests::class)]]],
             'guests only' => [['middleware' => ['api', 'guest']]],
+            'guests only class' => [['middleware' => ['api', RedirectIfAuthenticated::class]]],
+            'session user' => [['middleware' => ['web', 'auth.session']]],
+            'session user class' => [['middleware' => ['web', AuthenticateSession::class]]],
+            'bindings alias' => [['middleware' => ['bindings']]],
+            'cache headers' => [['middleware' => ['api', 'cache.headers:public']]],
+            'cache headers class' => [['middleware' => [SetCacheHeaders::class]]],
+            'precognitive' => [['middleware' => ['api', 'precognitive']]],
+            'precognitive class' => [['middleware' => [HandlePrecognitiveRequests::class]]],
+            'queued cookies' => [['middleware' => [AddQueuedCookiesToResponse::class]]],
+            'encrypted cookies' => [['middleware' => [EncryptCookies::class]]],
+            'cross-origin headers' => [['middleware' => [HandleCors::class]]],
+            'request forgery' => [['middleware' => [PreventRequestForgery::class]]],
+            'session errors' => [['middleware' => [ShareErrorsFromSession::class]]],
             'session' => [['middleware' => [StartSession::class]]],
+            'input class' => [['middleware' => [TrimStrings::class]]],
+            'class that the package does not know' => [['middleware' => ['api', AllowEveryRequest::class]]],
+            'name that nothing defines' => [['middleware' => ['api', 'auht']]],
             'bindings' => [['middleware' => [SubstituteBindings::class]]],
             'bindings with a leading backslash' => [['middleware' => ['\\' . SubstituteBindings::class]]],
         ];
@@ -130,6 +164,7 @@ class RouteProtectionTest extends TestCase
     public function includedRouteFileWithoutProtectionIsRefused()
     {
         $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('validation-engine.routes.middleware');
 
         Route::middleware('api')->prefix('api')->group(self::ROUTE_FILE);
     }
@@ -139,6 +174,7 @@ class RouteProtectionTest extends TestCase
     public function includedRouteFileWithoutGroupIsRefused()
     {
         $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('validation-engine.routes.middleware');
 
         require self::ROUTE_FILE;
     }
@@ -154,13 +190,262 @@ class RouteProtectionTest extends TestCase
         $this->actingAs($this->user(1))->getJson('/admin/rules')->assertOk();
     }
 
-    /** Test that middleware which the group excludes again does not count. */
+    /**
+     * Test that middleware which the group excludes again does not count, whatever names the two lists use.
+     *
+     * @param array  $middleware The middleware of the group.
+     * @param string $excluded   The middleware that the group excludes.
+     */
     #[Test]
-    public function excludedMiddlewareDoesNotProtect()
+    #[DataProvider('excludedMiddleware')]
+    public function excludedMiddlewareDoesNotProtect(array $middleware, string $excluded)
     {
-        $this->expectException(LogicException::class);
+        Route::aliasMiddleware('own-auth', AuthenticateForTest::class);
+        Route::middlewareGroup('admin', ['auth']);
 
-        Route::middleware(['api', 'auth'])->withoutMiddleware('auth')->prefix('api')->group(self::ROUTE_FILE);
+        $this->assertRefused(fn() => Route::middleware($middleware)->withoutMiddleware($excluded)->prefix('api')->group(self::ROUTE_FILE));
+    }
+
+    /** @return array<string, array{array, string}> */
+    public static function excludedMiddleware(): array
+    {
+        return [
+            'alias and alias' => [['api', 'auth'], 'auth'],
+            'alias and class' => [['api', 'auth'], Authenticate::class],
+            'class and alias' => [['api', Authenticate::class], 'auth'],
+            'alias with the same parameter' => [['api', 'auth:web'], 'auth:web'],
+            'group and its member' => [['api', 'admin'], 'auth'],
+            'group and group' => [['api', 'admin'], 'admin'],
+            'subclass and parent' => [['api', AuthenticateForTest::class], Authenticate::class],
+            'alias of a subclass and parent' => [['api', 'own-auth'], 'auth'],
+        ];
+    }
+
+    /** Test that an exclusion which Laravel does not apply leaves the routes protected. */
+    #[Test]
+    public function exclusionWithOtherParametersKeepsTheProtection()
+    {
+        Route::middleware(['api', 'auth:web'])->withoutMiddleware('auth')->prefix('api')->group(self::ROUTE_FILE);
+
+        $this->getJson('/api/rules')->assertUnauthorized();
+    }
+
+    /** Test that a class which the application adds to a group of Laravel does not count as protection. */
+    #[Test]
+    #[DataProvider('laravelGroups')]
+    public function extendedLaravelGroupDoesNotProtect(string $group)
+    {
+        Route::pushMiddlewareToGroup($group, AllowEveryRequest::class);
+
+        $this->assertRefused(fn() => Route::middleware($group)->prefix('api')->group(self::ROUTE_FILE));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function laravelGroups(): array
+    {
+        return ['api' => ['api'], 'web' => ['web']];
+    }
+
+    /** Test that an alias or a group of the application counts as the classes that it stands for. */
+    #[Test]
+    public function aliasAndGroupWithoutProtectionAreRefused()
+    {
+        Route::aliasMiddleware('limit', ThrottleRequests::class);
+        Route::middlewareGroup('admin', ['web', 'limit:60,1']);
+
+        $this->assertRefused(fn() => Route::middleware(['api', 'limit:60,1'])->prefix('api')->group(self::ROUTE_FILE));
+        $this->assertRefused(fn() => Route::middleware(['api', 'admin'])->prefix('api')->group(self::ROUTE_FILE));
+    }
+
+    /** Test that a subclass which can let a guest pass counts only when the configuration names it. */
+    #[Test]
+    #[DataProvider('changedSubclasses')]
+    public function subclassThatChangesTheDecisionMustBeNamed(string $class)
+    {
+        $this->assertRefused(fn() => $this->bootPackage(['enabled' => true, 'middleware' => ['api', $class]]));
+
+        $this->bootPackage(['enabled' => true, 'middleware' => ['api', $class], 'protecting_middleware' => [$class]]);
+        $this->assertNotEmpty($this->packageRoutes());
+    }
+
+    /** @return array<string, array{class-string}> */
+    public static function changedSubclasses(): array
+    {
+        return [
+            'handle' => [HandleForTest::class],
+            'authenticate' => [LenientAuthenticate::class],
+            'unauthenticated' => [OptionalAuthenticate::class],
+            'handle of the ability check' => [LenientAuthorize::class],
+        ];
+    }
+
+    /** Test that the ability of a route group counts, which Laravel stores apart from the middleware. */
+    #[Test]
+    public function abilityOfTheGroupProtects()
+    {
+        Route::can('manage-validation')->prefix('api')->group(self::ROUTE_FILE);
+
+        $this->getJson('/api/rules')->assertForbidden();
+    }
+
+    /** Test that a closure does not count, because nothing tells what it does. */
+    #[Test]
+    public function closureDoesNotProtect()
+    {
+        $this->assertRefused(fn() => Route::group(
+            ['middleware' => ['api', fn($request, $next) => $next($request)]],
+            self::ROUTE_FILE,
+        ));
+    }
+
+    /**
+     * Test the spellings of protection that the package accepts.
+     *
+     * @param array $middleware The middleware of the group.
+     */
+    #[Test]
+    #[DataProvider('protectingMiddleware')]
+    public function protectionIsFoundInEverySpelling(array $middleware)
+    {
+        Route::aliasMiddleware('own-auth', AuthenticateForTest::class);
+        Route::middlewareGroup('admin', ['api', 'auth']);
+        Route::middlewareGroup('staff', ['admin']);
+
+        $this->bootPackage(['enabled' => true, 'middleware' => $middleware]);
+
+        $this->assertNotEmpty($this->packageRoutes());
+        $this->assertContains($this->getJson('/api/rules')->status(), [401, 403]);
+    }
+
+    /** @return array<string, array{array}> */
+    public static function protectingMiddleware(): array
+    {
+        return [
+            'alias' => [['api', 'auth']],
+            'alias with a parameter' => [['api', 'auth:web']],
+            'class' => [['api', Authenticate::class]],
+            'class with a parameter' => [['api', Authenticate::using('web')]],
+            'class with a leading backslash' => [['api', '\\' . Authenticate::class]],
+            'subclass' => [['api', AuthenticateForTest::class]],
+            'alias of a subclass' => [['api', 'own-auth']],
+            'basic authentication' => [['api', 'auth.basic']],
+            'ability only' => [['api', 'can:manage-validation']],
+            'group' => [['admin']],
+            'group in a group' => [['staff']],
+        ];
+    }
+
+    /** Test that the check looks into the <code>api</code> group of the application. */
+    #[Test]
+    public function protectionInsideTheApiGroupCounts()
+    {
+        Route::pushMiddlewareToGroup('api', 'auth');
+
+        Route::middleware('api')->prefix('api')->group(self::ROUTE_FILE);
+
+        $this->getJson('/api/rules')->assertUnauthorized();
+    }
+
+    /** Test that the application can name its own middleware class, and that a subclass counts too. */
+    #[Test]
+    public function configuredMiddlewareProtects()
+    {
+        $this->bootPackage([
+            'enabled' => true,
+            'middleware' => ['api', RefuseEveryRequest::class],
+            'protecting_middleware' => [AllowEveryRequest::class],
+        ]);
+
+        $this->getJson('/api/rules')->assertForbidden();
+    }
+
+    /** Test that empty names in the setting do not make other middleware count. */
+    #[Test]
+    #[DataProvider('emptyProtectingMiddleware')]
+    public function emptyConfiguredMiddlewareProtectsNothing(mixed $names)
+    {
+        $this->assertRefused(fn() => $this->bootPackage([
+            'enabled' => true,
+            'middleware' => ['api', AllowEveryRequest::class, ''],
+            'protecting_middleware' => $names,
+        ]));
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function emptyProtectingMiddleware(): array
+    {
+        return ['null' => [null], 'empty text' => [''], 'list of empty text' => [['']], 'other type' => [[true, null]]];
+    }
+
+    /** Test that a request is refused when a route loses its protection after the registration. */
+    #[Test]
+    public function routeThatLosesItsProtectionIsRefused()
+    {
+        Route::middlewareGroup('admin', ['auth']);
+        $this->bootPackage(['enabled' => true, 'middleware' => ['admin']]);
+        $this->getJson('/api/rules')->assertUnauthorized();
+
+        Route::middlewareGroup('admin', []);
+
+        $this->withoutExceptionHandling();
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('validation-engine.routes.middleware');
+        $this->getJson('/api/rules');
+    }
+
+    /** Test that the check also runs for routes that come from a route cache. */
+    #[Test]
+    public function cachedRouteWithoutProtectionIsRefused()
+    {
+        $this->bootPackage(['enabled' => true, 'middleware' => ['api', ...self::PROTECTED]]);
+        $this->assertNotEmpty($this->packageRoutes());
+        foreach (Route::getRoutes() as $route) {
+            $route->withoutMiddleware(self::PROTECTED);
+        }
+
+        /* The compile step of route:cache, and the load step of the next request. */
+        Route::setCompiledRoutes(Route::getRoutes()->compile());
+
+        $this->assertInstanceOf(LogicException::class, $this->getJson('/api/rules')->assertStatus(500)->exception);
+        $this->assertInstanceOf(LogicException::class, $this->postJson('/api/validators', ['name' => 'Open'])->assertStatus(500)->exception);
+        $this->assertDatabaseCount(Validator::TABLE_NAME, 0);
+
+        /* The api group resolves the ID, so without a priority this is 404. */
+        $this->assertInstanceOf(LogicException::class, $this->getJson('/api/rules/' . Str::uuid())->assertStatus(500)->exception);
+    }
+
+    /** Test that a console command, which has no HTTP kernel, knows the aliases and groups of the application. */
+    #[Test]
+    #[DataProvider('laravelGroups')]
+    public function checkKnowsTheKernelMiddlewareInAConsoleCommand(string $group)
+    {
+        $this->assertFalse($this->app->resolved(Kernel::class));
+        $this->app->make('router')->flushMiddlewareGroups();
+        $this->assertSame([], $this->app->make('router')->getMiddlewareGroups());
+        Route::pushMiddlewareToGroup($group, 'own-auth');
+        Route::aliasMiddleware('own-auth', AuthenticateForTest::class);
+        Route::aliasMiddleware('throttle', AllowEveryRequest::class);
+
+        $this->bootPackage(['enabled' => true, 'middleware' => $group]);
+
+        $this->assertNotEmpty($this->packageRoutes());
+        $this->assertSame(Authorize::class, Route::getMiddleware()['can'], 'An alias of the kernel.');
+        $this->assertSame(AllowEveryRequest::class, Route::getMiddleware()['throttle'], 'An alias that a provider replaced.');
+        $this->assertGreaterThan(1, count(Route::getMiddlewareGroups()[$group]));
+    }
+
+    /** Test that the route names leave the names of an own <code>rules</code> resource free, as route:cache needs. */
+    #[Test]
+    public function routeNamesDoNotClashWithTheApplication()
+    {
+        Route::apiResource('shop/rules', RuleController::class);
+        Route::apiResource('shop/validators', RuleController::class);
+        $this->bootPackage(['enabled' => true, 'middleware' => self::PROTECTED]);
+
+        $this->assertTrue(Route::has('validation-engine.rules.index'));
+        $this->assertSame('shop/rules', Route::getRoutes()->getByName('rules.index')->uri());
+        $this->assertNotEmpty(Route::getRoutes()->compile()['attributes']);
+        Route::getRoutes()->toSymfonyRouteCollection();
     }
 
     /** Test that a group entry without a name does not count. */
@@ -168,6 +453,7 @@ class RouteProtectionTest extends TestCase
     public function middlewareWithoutNameDoesNotProtect()
     {
         $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('validation-engine.routes.middleware');
 
         Route::group(['middleware' => [null]], self::ROUTE_FILE);
     }
@@ -312,6 +598,22 @@ class RouteProtectionTest extends TestCase
         $this->assertFalse((require array_key_first($paths))['routes']['enabled']);
     }
 
+    /**
+     * Check that the package refuses to register its routes.
+     *
+     * @param Closure $register Registers the routes.
+     */
+    private function assertRefused(Closure $register): void
+    {
+        try {
+            $register();
+            $this->fail('The package should refuse to register the routes.');
+        } catch (LogicException $exception) {
+            $this->assertStringContainsString('validation-engine.routes.middleware', $exception->getMessage());
+            $this->assertSame([], $this->packageRoutes());
+        }
+    }
+
     /** Leave the package configuration at its defaults. */
     protected function setUpRoutes($app): void
     {
@@ -390,5 +692,63 @@ class RouteProtectionTest extends TestCase
         }
 
         return $uris;
+    }
+}
+
+/** The authentication middleware of an application. */
+class AuthenticateForTest extends Authenticate
+{
+    /** {@inheritDoc} */
+    protected function redirectTo(Request $request): string
+    {
+        return '/sign-in';
+    }
+}
+
+/** Middleware of an application that also accepts a guest. */
+class OptionalAuthenticate extends Authenticate
+{
+    /** {@inheritDoc} */
+    protected function unauthenticated($request, array $guards): void
+    {
+    }
+}
+
+/** Middleware of an application that lets every request pass before Laravel decides. */
+class HandleForTest extends Authenticate
+{
+    /** {@inheritDoc} */
+    public function handle($request, Closure $next, ...$guards): mixed
+    {
+        return $next($request);
+    }
+}
+
+/** Middleware of an application that does not look for a user. */
+class LenientAuthenticate extends Authenticate
+{
+    /** {@inheritDoc} */
+    protected function authenticate($request, array $guards): void
+    {
+    }
+}
+
+/** Middleware of an application that ignores the ability. */
+class LenientAuthorize extends Authorize
+{
+    /** {@inheritDoc} */
+    public function handle($request, Closure $next, $ability, ...$models): mixed
+    {
+        return $next($request);
+    }
+}
+
+/** The permission check of an application, which extends another class of the application. */
+class RefuseEveryRequest extends AllowEveryRequest
+{
+    /** {@inheritDoc} */
+    public function handle(Request $request, Closure $next): Response
+    {
+        abort(HttpCodes::HTTP_FORBIDDEN);
     }
 }

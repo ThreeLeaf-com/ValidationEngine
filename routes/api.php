@@ -7,11 +7,12 @@ use ThreeLeaf\ValidationEngine\Http\Controllers\Api\ValidatorController;
 use ThreeLeaf\ValidationEngine\Http\Controllers\Api\ValidatorRuleController;
 use ThreeLeaf\ValidationEngine\Http\RouteProtection;
 
-/* This check is here, not in the service provider, so that it also covers an application that includes this file. */
+/* This check is here, not in the service provider, so that it also covers an application that includes this file.
+ * The same class is middleware of the routes, because Laravel does not load this file when the routes are cached. */
 RouteProtection::assertProtected(Route::getFacadeRoot());
 
 /* Without SubstituteBindings, {rule} and {validator} give the controllers an empty model instead of the stored one. */
-Route::middleware(SubstituteBindings::class)->group(function () {
+Route::middleware([RouteProtection::class, SubstituteBindings::class])->group(function () {
     Route::apiResource('rules', RuleController::class);
 
     Route::apiResource('validators', ValidatorController::class);

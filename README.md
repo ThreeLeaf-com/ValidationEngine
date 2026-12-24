@@ -121,7 +121,7 @@ php artisan vendor:publish --tag=validation-engine-config
 ],
 ```
 
-The application does not start when the routes are on without protection. See [Route Protection](docs/knowledge/security/route-protection.md).
+The application does not start when the routes are on without protection. If your own middleware class protects them, name it in `protecting_middleware` too. See [Route Protection](docs/knowledge/security/route-protection.md).
 
 ## Contributing
 

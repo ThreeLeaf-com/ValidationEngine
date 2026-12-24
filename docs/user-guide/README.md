@@ -204,8 +204,17 @@ protects them:
 policy in your own application; until you do, `can:` denies every request.
 
 These routes give full read and write access to your validation rules. The application
-does not start when they are on and `middleware` is empty or contains only `api`, `web`
-or `throttle`. See [Route Protection](../knowledge/security/route-protection.md) and the
+does not start when they are on and `middleware` does not contain `auth`, `auth.basic` or
+`can`, directly or in a group. If your own middleware class protects the routes, name it in
+`protecting_middleware` too:
+
+```php
+'middleware' => [App\Http\Middleware\EnsureAdmin::class, 'api'],
+'protecting_middleware' => [App\Http\Middleware\EnsureAdmin::class],
+```
+
+The route names start with `validation-engine.`, for example
+`validation-engine.rules.index`. See [Route Protection](../knowledge/security/route-protection.md) and the
 [API reference](../knowledge/api/index.md).
 
 ## License

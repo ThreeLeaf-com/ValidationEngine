@@ -39,6 +39,20 @@ default, with the test middleware `AllowEveryRequest`.
 `tests/Feature/Http/RouteProtectionTest.php` leaves that configuration out: it tests the
 defaults, and every endpoint as a guest, without the ability and with it.
 
+The environment variable `VALIDATION_ENGINE_TEST_DB` replaces SQLite with another
+database. Its value is the URL of an **empty** database, because the tests drop all tables.
+SQLite does not check column lengths or UUID columns, so run the suite on a server too
+before a release:
+
+```bash
+docker run --rm -d --name ve-test-db -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=test \
+  -p 127.0.0.1:33999:3306 mariadb:11.8
+VALIDATION_ENGINE_TEST_DB='mariadb://root:test@127.0.0.1:33999/test' ./vendor/bin/phpunit
+docker stop ve-test-db
+```
+
+For PostgreSQL, use a `pgsql://` URL.
+
 When the driver is SQLite, `TestCase::setUp()` runs `PRAGMA foreign_keys=ON`. SQLite
 ignores foreign keys by default, so the cascade behavior of
 [`v_validator_rules`](/data/models/validator-rules-table.md) would go untested

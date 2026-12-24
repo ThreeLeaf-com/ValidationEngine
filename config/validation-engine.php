@@ -18,9 +18,16 @@ return [
         /*
          * The middleware that protects every route, for example ['api', 'auth:sanctum', 'can:manage-validation'].
          *
-         * The application does not start when the routes are enabled and this list is empty, or contains only
-         * middleware that does not check who sends the request, such as "api", "web" and "throttle". The package cannot check that the middleware that you name denies the right users.
+         * The application does not start when the routes are enabled and this list has no known protection. Laravel's
+         * "auth", "auth.basic" and "can" are known, also through an alias or a group. The package cannot check that the
+         * middleware that you name denies the right users.
          */
         'middleware' => [],
+
+        /*
+         * Your own middleware classes that refuse a request without permission, for example
+         * [App\Http\Middleware\EnsureAdmin::class]. The package counts them, and their subclasses, as protection.
+         */
+        'protecting_middleware' => [],
     ],
 ];
