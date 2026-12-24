@@ -76,10 +76,13 @@ class UnusualInputTest extends TestCase
         $this->assertTrue((new OneOfRule(['/^C/', ['nested']]))->isValidFor(['nested']));
     }
 
-    /** Test that numbers and missing values are compared with a pattern as text. */
+    /** Test that numbers, booleans and missing values are compared with a pattern as the text that PHP makes of them. */
     #[Test]
-    public function numberAndNullAreComparedAsText(): void
+    public function otherSimpleValuesAreComparedAsText(): void
     {
+        $this->assertTrue((new OneOfRule(['/^1$/D']))->isValidFor(true));
+        $this->assertTrue((new OneOfRule(['/^$/D']))->isValidFor(false));
+        $this->assertTrue((new NoneOfRule(['/bogus/']))->isValidFor(false));
         $this->assertFalse((new NoneOfRule(['/^12/']))->isValidFor(123));
         $this->assertTrue((new NoneOfRule(['/^12/']))->isValidFor(312));
         $this->assertTrue((new NoneOfRule(['/^12/']))->isValidFor(null));

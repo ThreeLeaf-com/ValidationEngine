@@ -363,7 +363,8 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
      * Compare a value with a regular expression.
      *
      * @param string $pattern The pattern, see {@link self::isValidRegex()}.
-     * @param mixed  $value   The value. A number is compared as text, and null as empty text.
+     * @param mixed  $value   The value. A number is compared as text. As in PHP, true becomes 1, and false and null become
+     *                        empty text.
      *
      * @return bool|null True for a match, false for no match, or null if PHP cannot compare the two: the value is not text,
      *                   its encoding is wrong for the pattern, or the pattern needs too many steps.

@@ -81,7 +81,8 @@ matches a part of the value.
 Text that looks like a pattern but is not valid, for example `/[/`, is a fixed text. The
 rule does not report it, so test each pattern.
 
-A pattern reads a number as text, and a missing value as an empty text. PHP cannot compare
+A pattern reads a number as text, `true` as `1`, and `false` or a missing value as an empty
+text, as PHP converts them and as in version 2.x. PHP cannot compare
 some values with a pattern: a list or an object, text that is not UTF-8 with a `/u` pattern,
 and text for which the pattern needs more steps than `pcre.backtrack_limit` or the JIT stack
 permits. `NoneOfRule` refuses such a value, because it cannot show that the value is permitted.
