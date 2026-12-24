@@ -8,6 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use InvalidArgumentException;
 use OpenApi\Attributes as OA;
 use ThreeLeaf\ValidationEngine\Casts\ParametersCast;
+use ThreeLeaf\ValidationEngine\Http\RawJsonBody;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 use Throwable;
 
@@ -78,7 +79,14 @@ class RuleRequest extends FormRequest
                 'bail',
                 'array',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    if (!ParametersCast::isNamed($value)) {
+                    $hasFile = false;
+                    array_walk_recursive($value, function (mixed $item) use (&$hasFile): void {
+                        $hasFile = $hasFile || is_object($item);
+                    });
+
+                    if ($hasFile) {
+                        $fail('The parameters must not contain a file.');
+                    } elseif (!ParametersCast::isNamed($value)) {
                         $fail('The parameters must be a JSON object.');
                     } elseif (json_encode($value) === false) {
                         $fail('The parameters contain a value that JSON cannot express.');
@@ -134,11 +142,13 @@ class RuleRequest extends FormRequest
         ];
     }
 
-    /** Treat missing and null parameters as an empty object. */
+    /**
+     * Take the parameters as the client wrote them, and treat missing and null parameters as an empty object.
+     *
+     * The input middleware of Laravel changes text inside the parameters, and with it what a rule accepts.
+     */
     protected function prepareForValidation(): void
     {
-        if ($this->input('parameters') === null) {
-            $this->merge(['parameters' => []]);
-        }
+        $this->merge(['parameters' => RawJsonBody::restore($this, $this->input())['parameters'] ?? []]);
     }
 }

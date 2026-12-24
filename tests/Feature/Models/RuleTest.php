@@ -4,17 +4,24 @@ namespace Tests\Feature\Models;
 
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Container\BindingResolutionException;
+use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator as LaravelValidator;
+use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use JsonSerializable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
+use ReflectionClass;
 use Tests\Feature\TestCase;
 use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
 use ThreeLeaf\ValidationEngine\Enums\DayOfWeek;
 use ThreeLeaf\ValidationEngine\Models\Rule;
+use ThreeLeaf\ValidationEngine\Rules\DaysOfWeekRule;
 use ThreeLeaf\ValidationEngine\Rules\DayTimeRule;
 use ThreeLeaf\ValidationEngine\Rules\EnumRule;
 use ThreeLeaf\ValidationEngine\Rules\OneOfRule;
@@ -190,6 +197,7 @@ class RuleTest extends TestCase
     {
         $this->storeRow('"{\\"startTime\\":\\"09:00\\"}"', DayTimeRule::class);
         $broken = $this->storeRow('{"timezone":"Mars/Base"}', DayTimeRule::class);
+        $misspelled = $this->storeRow('{"starttime":"09:00"}', DayTimeRule::class);
         $unusable = [];
 
         Rule::query()->lazyById()->each(function (Rule $rule) use (&$unusable) {
@@ -199,9 +207,10 @@ class RuleTest extends TestCase
                 $unusable[] = $rule->rule_id;
             }
         });
-        $this->assertSame([$broken->rule_id], $unusable);
+        $this->assertEqualsCanonicalizing([$broken->rule_id, $misspelled->rule_id], $unusable);
 
         $broken->delete();
+        $misspelled->delete();
         Rule::query()->lazyById()->each(fn(Rule $rule) => $rule->update(['parameters' => $rule->parameters]));
         $this->assertSame('{"startTime":"09:00"}', DB::table(Rule::TABLE_NAME)->sole()->parameters);
     }
@@ -294,13 +303,133 @@ class RuleTest extends TestCase
     }
 
     /**
+     * Objects with the parameters <code>{"timezone": "UTC"}</code>.
+     *
+     * @return array<string, array{object}>
+     */
+    public static function objectsWithNames(): array
+    {
+        $parameters = ['timezone' => 'UTC'];
+
+        return [
+            'decoded JSON' => [(object)$parameters],
+            'a collection' => [new Collection($parameters)],
+            'an Arrayable' => [new Fluent($parameters)],
+            'an Arrayable that is not JsonSerializable' => [new ArrayableParameters($parameters)],
+            'a JsonSerializable' => [new JsonSerializableParameters($parameters)],
+        ];
+    }
+
+    /**
+     * Test that the model stores an object with names as version 2.x did.
+     *
+     * @param object $parameters The object.
+     */
+    #[Test]
+    #[DataProvider('objectsWithNames')]
+    public function objectWithNamesIsStored(object $parameters)
+    {
+        $rule = Rule::create(['attribute' => 'day', 'rule_type' => DayTimeRule::class, 'parameters' => $parameters]);
+
+        $this->assertSame(['timezone' => 'UTC'], $rule->parameters);
+        $this->assertSame(['timezone' => 'UTC'], $rule->fresh()->parameters);
+        $this->assertTrue($rule->instantiateRule()->isValidFor('2026-09-07 10:00:00'));
+        $this->assertSame('{"timezone":"UTC"}', DB::table(Rule::TABLE_NAME)->sole()->parameters);
+    }
+
+    /**
+     * Test that a copy of a rule from its array form is the same rule.
+     *
+     * @param array $parameters The parameters.
+     */
+    #[Test]
+    #[TestWith([[]], 'no parameters')]
+    #[TestWith([['startTime' => '09:00', 'timezone' => 'UTC']], 'parameters')]
+    public function arrayFormCanBeStoredAgain(array $parameters)
+    {
+        $rule = Rule::create(['attribute' => 'day', 'rule_type' => DayTimeRule::class, 'parameters' => $parameters]);
+
+        $copy = Rule::create($rule->toArray());
+
+        $this->assertNotSame($rule->rule_id, $copy->rule_id);
+        $this->assertSame($parameters, $copy->fresh()->parameters);
+        $this->assertSame(json_encode((object)$parameters), $copy->fresh()->getRawOriginal('parameters'));
+    }
+
+    /** Test that a value which JSON cannot express gets the documented exception. */
+    #[Test]
+    public function inexpressibleParametersAreRefused()
+    {
+        foreach ([['timezone' => INF], (object)['timezone' => "\xFF"]] as $parameters) {
+            try {
+                new Rule(['parameters' => $parameters]);
+                $this->fail('The parameters should be refused.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('JSON cannot express', $exception->getMessage());
+            }
+        }
+    }
+
+    /** Test that a whole number with a decimal point keeps its type inside an object. */
+    #[Test]
+    public function decimalNumberInAnObjectKeepsItsType()
+    {
+        $rule = new Rule(['parameters' => (object)['allowedValues' => [1.0]]]);
+
+        $this->assertSame(['allowedValues' => [1.0]], $rule->parameters);
+    }
+
+    /**
+     * Stored rules with a parameter name that the rule class does not have.
+     *
+     * @return array<string, array{class-string, string, string}>
+     */
+    public static function misspelledParameters(): array
+    {
+        return [
+            'every argument has a default' => [DaysOfWeekRule::class, '{"dayOfWeek":["Monday"]}', 'dayOfWeek'],
+            'other letter case' => [DayTimeRule::class, '{"starttime":"09:00"}', 'starttime'],
+            'beside correct names' => [DayTimeRule::class, '{"startTime":"09:00","end":"17:00","zone":"UTC"}', 'end, zone'],
+            'encoded twice' => [DayTimeRule::class, '"{\\"starttime\\":\\"09:00\\"}"', 'starttime'],
+        ];
+    }
+
+    /**
+     * Test that a rule with a misspelled parameter name is not evaluated with the default value.
+     *
+     * @param class-string $ruleType The rule class.
+     * @param string       $stored   The content of the column.
+     * @param string       $names    The names in the message.
+     */
+    #[Test]
+    #[DataProvider('misspelledParameters')]
+    public function misspelledParameterIsRefusedAndNamed(string $ruleType, string $stored, string $names)
+    {
+        $rule = $this->storeRow($stored, $ruleType);
+
+        $this->assertNull(app(RuleService::class)->compileRule($rule));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("rule $rule->rule_id has unknown names: $names.");
+        $rule->instantiateRule();
+    }
+
+    /**
      * Values that are not named parameters.
      *
      * @return array<string, array{mixed}>
      */
     public static function invalidParameters(): array
     {
-        return ['a list' => [['Monday']], 'text' => ['{oops'], 'an encoded list' => ['["Monday"]'], 'a number' => [5]];
+        return [
+            'a list' => [['Monday']],
+            'text' => ['{oops'],
+            'an encoded list' => ['["Monday"]'],
+            'a number' => [5],
+            'a collection that is a list' => [new Collection(['Monday'])],
+            'an object that is a number in JSON' => [new JsonSerializableParameters(5)],
+            'an enum case' => [DayOfWeek::MONDAY],
+            'an object of another class' => [new ReflectionClass(Rule::class)],
+        ];
     }
 
     /**
@@ -365,5 +494,33 @@ class RuleTest extends TestCase
         ]);
 
         return Rule::find($ruleId);
+    }
+}
+
+/** Parameters that convert to an array only. */
+class ArrayableParameters implements Arrayable
+{
+    public function __construct(private readonly array $parameters)
+    {
+    }
+
+    /** {@inheritDoc} */
+    public function toArray(): array
+    {
+        return $this->parameters;
+    }
+}
+
+/** Parameters that convert to JSON only. */
+class JsonSerializableParameters implements JsonSerializable
+{
+    public function __construct(private readonly mixed $parameters)
+    {
+    }
+
+    /** {@inheritDoc} */
+    public function jsonSerialize(): mixed
+    {
+        return $this->parameters;
     }
 }

@@ -5,7 +5,9 @@ namespace ThreeLeaf\ValidationEngine\Services;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Log;
+use ReflectionMethod;
 use ThreeLeaf\ValidationEngine\Models\Rule;
+use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
 use Throwable;
 
 /** The {@link Rule} service. */
@@ -48,6 +50,11 @@ class RuleService
     {
         try {
             $rule->assertInstantiable();
+
+            /* The container knows the constructor only. A class with its own make() decides itself what its names mean. */
+            if ((new ReflectionMethod($rule->rule_type, 'make'))->class !== ValidationEngineRule::class) {
+                return $rule->instantiateRule();
+            }
 
             return Container::getInstance()->makeWith($rule->rule_type, $rule->rule_type::castAttributes($rule->parameters));
         } catch (Throwable $exception) {

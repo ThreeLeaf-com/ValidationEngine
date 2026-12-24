@@ -36,7 +36,6 @@ class ValidationServiceProvider extends ServiceProvider
 
         $this->publishes([self::CONFIG_PATH => config_path('validation-engine.php')], 'validation-engine-config');
 
-
         $this->runRouteProtectionFirst();
         $this->registerRoutes();
     }

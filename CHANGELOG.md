@@ -45,9 +45,19 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 - `Rule::$parameters` is always an array when the row contains a JSON object. Code
   that calls `json_decode($rule->parameters)` fails: use the array.
 - `Rule::create()` and `update()` throw `InvalidArgumentException` when
-  `parameters` is a list with values, a number, or text that is not a JSON object.
+  `parameters` is a list with values, a number, or text that is not a JSON object. An
+  `Arrayable`, `JsonSerializable` or `stdClass` object with names is accepted, as in 2.x.
+  Any other object is refused. Version 2.x stored its public properties.
+- `POST /validators/validate` judges the data of a JSON body as sent. In 2.x, the input
+  middleware of Laravel removed spaces and changed empty text to `null` first. A rule can
+  now refuse ` US ` where `US` is allowed.
+- The responses of the rules API contain `parameters` as a JSON object for every rule. For
+  a rule that the 2.x API created, version 2.x returned a JSON-encoded string.
 - The rules API returns `422` for a parameter name that the rule class does not have.
   Version 2.x ignored the name.
+- A stored rule with such a name throws `InvalidArgumentException`, which gives the name.
+  In 2.x, the rule used the default value of the argument with the misspelled name, and
+  could accept wrong data. `RuleService::compileRule()` returns `null` for the rule.
 - `DaysOfWeekRule` throws `InvalidArgumentException` for an unknown day, and the
   day and time rules do so for a timezone that does not exist. A stored rule with
   such a value stops working. In 2.x, a list with one unknown day still accepted
@@ -60,7 +70,7 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   `hearts`.
 - A rule class of your application with its own `make()` that takes other names than
   the constructor must override `unknownAttributes()`. Otherwise the API refuses
-  those names.
+  those names, and stored rules of the class stop working.
 - The OpenAPI descriptions are PHP attributes. A generator that reads only docblock
   annotations does not find them.
 - `RuleService::compileRule()` returns `null` for a class that does not extend
@@ -68,6 +78,10 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
 
 ### Fixed
 
+- The rules API stores the text in `parameters` as the client sent it in a JSON body. The
+  input middleware of Laravel, which trims text and changes empty text to `null`, does not
+  change it.
+- `RuleService::compileRule()` uses the `make()` method of a rule class that has its own.
 - The API routes always resolve `{rule}` and `{validator}`. In 2.x, a route group
   without the `api` middleware gave the controllers an empty model.
 - `POST`, `PUT` and `PATCH` on the rules API return `422`, not `500`, for a

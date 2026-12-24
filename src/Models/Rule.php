@@ -132,9 +132,11 @@ class Rule extends Model
      * Check that the stored row describes a rule object.
      *
      * A list is refused, because it has no parameter names. A rule class ignores such values, and one with defaults for
-     * every argument then accepts everything.
+     * every argument then accepts everything. A name that the class does not have is refused for the same reason: the
+     * argument with the misspelled name would get its default value.
      *
-     * @throws InvalidArgumentException If the type is not a concrete rule class or the parameters are not named.
+     * @throws InvalidArgumentException If the type is not a concrete rule class, or the parameters are not named or have
+     *                                  a name that the class does not know.
      */
     public function assertInstantiable(): void
     {
@@ -144,6 +146,11 @@ class Rule extends Model
 
         if (!ParametersCast::isNamed($this->parameters)) {
             throw new InvalidArgumentException("Invalid parameters: rule $this->rule_id does not contain a JSON object.");
+        }
+
+        $unknown = $this->rule_type::unknownAttributes($this->parameters);
+        if ($unknown !== []) {
+            throw new InvalidArgumentException("Invalid parameters: rule $this->rule_id has unknown names: " . implode(', ', $unknown) . '.');
         }
     }
 
