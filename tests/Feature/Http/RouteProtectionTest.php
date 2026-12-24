@@ -25,6 +25,7 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -396,7 +397,7 @@ class RouteProtectionTest extends TestCase
     #[Test]
     public function cachedRouteWithoutProtectionIsRefused()
     {
-        $this->bootPackage(['enabled' => true, 'middleware' => self::PROTECTED]);
+        $this->bootPackage(['enabled' => true, 'middleware' => ['api', ...self::PROTECTED]]);
         $this->assertNotEmpty($this->packageRoutes());
         foreach (Route::getRoutes() as $route) {
             $route->withoutMiddleware(self::PROTECTED);
@@ -408,6 +409,9 @@ class RouteProtectionTest extends TestCase
         $this->assertInstanceOf(LogicException::class, $this->getJson('/api/rules')->assertStatus(500)->exception);
         $this->assertInstanceOf(LogicException::class, $this->postJson('/api/validators', ['name' => 'Open'])->assertStatus(500)->exception);
         $this->assertDatabaseCount(Validator::TABLE_NAME, 0);
+
+        /* The api group resolves the ID, so without a priority this is 404. */
+        $this->assertInstanceOf(LogicException::class, $this->getJson('/api/rules/' . Str::uuid())->assertStatus(500)->exception);
     }
 
     /** Test that a console command, which has no HTTP kernel, knows the aliases and groups of the application. */

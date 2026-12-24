@@ -2,6 +2,8 @@
 
 namespace ThreeLeaf\ValidationEngine\Providers;
 
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use ThreeLeaf\ValidationEngine\Http\RouteProtection;
@@ -34,7 +36,28 @@ class ValidationServiceProvider extends ServiceProvider
 
         $this->publishes([self::CONFIG_PATH => config_path('validation-engine.php')], 'validation-engine-config');
 
+
+        $this->runRouteProtectionFirst();
         $this->registerRoutes();
+    }
+
+    /**
+     * Give {@link RouteProtection} the highest priority of all route middleware.
+     *
+     * The <code>api</code> group of Laravel resolves <code>{rule}</code> from the database. Without a priority, a request to
+     * an unprotected route would get <code>404</code> for an unknown ID before the check runs. The HTTP kernel sets the
+     * list of the router when Laravel creates it, so the change must follow that.
+     *
+     * @return void
+     */
+    private function runRouteProtectionFirst(): void
+    {
+        $this->callAfterResolving(Kernel::class, function (): void {
+            $router = $this->app->make(Router::class);
+            if (!in_array(RouteProtection::class, $router->middlewarePriority, true)) {
+                array_unshift($router->middlewarePriority, RouteProtection::class);
+            }
+        });
     }
 
     /**

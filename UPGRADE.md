@@ -51,7 +51,8 @@ an alias or in a middleware group:
 - `auth`, `auth.basic` or `can`, for example `auth:sanctum`. An own subclass of Laravel's
   `Authenticate` counts when it overrides `redirectTo()` only.
 - your own middleware class that refuses requests without permission. Create
-  `config/validation-engine.php` **before** you install version 3, and name the class there:
+  `config/validation-engine.php` **before** you install version 3, name the class there, and
+  then run `php artisan config:clear`:
 
 ```php
 <?php
@@ -64,7 +65,8 @@ return [
 ```
 
 Otherwise the application does not start, Artisan commands included, and a `LogicException`
-gives the reason. Middleware that `withoutMiddleware()` removes does not count.
+gives the reason. If this happens with the file in place, an old configuration cache is the
+cause: delete `bootstrap/cache/config.php`. Middleware that `withoutMiddleware()` removes does not count.
 
 Second, clear the route cache immediately after you install version 3:
 
