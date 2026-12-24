@@ -128,6 +128,11 @@ use `$validator->allRules`, which contains the inactive ones too.
 Constructor parameters for each are listed in
 [Rule Types](../knowledge/features/rule-types.md).
 
+`OneOfRule` and `NoneOfRule` also accept regular expressions. Text in brackets, such as `[a]`
+or `(none)`, is a regular expression too, not a fixed text. Read
+[OneOfRule and NoneOfRule](../knowledge/features/rule-types.md#oneofrule-and-noneofrule)
+before you use such text.
+
 ## Use a rule directly
 
 Rule classes implement Laravel's `ValidationRule` contract, so you can use one

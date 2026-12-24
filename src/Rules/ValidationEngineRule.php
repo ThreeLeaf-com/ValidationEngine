@@ -14,6 +14,7 @@ use JsonSerializable;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionNamedType;
+use Stringable;
 use Throwable;
 use TypeError;
 use ValueError;
@@ -319,6 +320,67 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
     }
 
     /**
+     * Read a value as a date and time in a timezone.
+     *
+     * A missing value means the current time. Any other value that is not a date gives null, so that a rule can refuse it.
+     *
+     * @param mixed  $value    A date object, a date as text or a Unix timestamp.
+     * @param string $timezone The timezone.
+     *
+     * @return Carbon|null The date and time, or null if the value is not a date.
+     */
+    protected static function dateIn(mixed $value, string $timezone): ?Carbon
+    {
+        if ($value === null || $value === '') {
+            return Carbon::now($timezone);
+        }
+
+        if (is_bool($value)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value)->setTimezone($timezone);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Check if a value is equal to a fixed value, in type and content.
+     *
+     * @param mixed $fixed The fixed value.
+     * @param mixed $value The value. An object that converts to text can also be equal to a text.
+     *
+     * @return bool True if the two are equal.
+     */
+    protected function equalsFixedValue(mixed $fixed, mixed $value): bool
+    {
+        return $value === $fixed || ($value instanceof Stringable && (string)$value === $fixed);
+    }
+
+    /**
+     * Compare a value with a regular expression.
+     *
+     * @param string $pattern The pattern, see {@link self::isValidRegex()}.
+     * @param mixed  $value   The value. A number is compared as text. As in PHP, true becomes 1, and false and null become
+     *                        empty text.
+     *
+     * @return bool|null True for a match, false for no match, or null if PHP cannot compare the two: the value is not text,
+     *                   its encoding is wrong for the pattern, or the pattern needs too many steps.
+     */
+    protected function matchesRegex(string $pattern, mixed $value): ?bool
+    {
+        if ($value !== null && !is_scalar($value) && !$value instanceof Stringable) {
+            return null;
+        }
+
+        $result = @preg_match($pattern, (string)$value);
+
+        return $result === false ? null : $result === 1;
+    }
+
+    /**
      * Check if a string is a valid regular expression.
      *
      * @param string $pattern The pattern to check
@@ -334,6 +396,21 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
         if (ctype_alnum($firstChar) || $firstChar === '\\' || $firstChar === "\0") {
             return false;
         }
-        return @preg_match($pattern, '') !== false;
+
+        /* PHP warns about a pattern that is not valid. A valid pattern can also fail, for example when it calls itself
+         * without end, but without a warning. It stays a pattern, so that matchesRegex() reports the failure. */
+        $warned = false;
+        set_error_handler(function () use (&$warned): bool {
+            $warned = true;
+
+            return true;
+        });
+        try {
+            $result = preg_match($pattern, '');
+        } finally {
+            restore_error_handler();
+        }
+
+        return $result !== false || !$warned;
     }
 }

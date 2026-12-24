@@ -62,6 +62,22 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   day and time rules do so for a timezone that does not exist. A stored rule with
   such a value stops working. In 2.x, a list with one unknown day still accepted
   the days before it, and `TimeOfDayRule` refused every value.
+- `TimeOfDayRule`, `DayTimeRule` and `TimesOfDayRule` throw `InvalidArgumentException` for
+  a start or end that is not a time from `00:00` to `23:59` in the format `HH:MM`, for example
+  `9am`, `09:00:00` or `24:00`. A stored rule with such a value stops working.
+- These rules read `9:00` as `09:00`, and ignore spaces around a time. Version 2.x compared the
+  times as text, so a stored rule with a one-digit hour or a space accepted and refused the wrong times. Its results change.
+- `TimesOfDayRule` throws `InvalidArgumentException` for an unknown name in a time range.
+- `NoneOfRule` refuses a value that it cannot compare with a pattern: a list or an object,
+  text with an encoding that is wrong for the pattern, and text for which the pattern needs
+  too many steps. In 2.x, the rule accepted such text.
+- `EnumRule` refuses `true` and `false`. Version 2.x read `true` as the value `1`. A rule with
+  a boolean in `allowedValues` throws `InvalidArgumentException`.
+- `OneOfRule` and `NoneOfRule` compare an object that converts to text, such as a Laravel
+  `Stringable`, with a fixed text. In 2.x, it was equal to no text.
+- The day and time rules refuse `false`, an empty list and the text `0`. Version 2.x read
+  them as the current time. The number `0` is the start of 1970, as other numbers are
+  timestamps. A missing value still means the current time.
 - A stored rule whose parameters are a list with values throws
   `InvalidArgumentException`. In 2.x, a list that was encoded once was ignored, and
   the rule used its defaults.
@@ -93,6 +109,12 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   of an enum case, for example `Monday`, is converted to the case.
 - `EnumRule` works with an enum that has no values, and refuses a list, or text for an
   enum with integer values, instead of raising an error.
+- `EnumRule` accepts a case with the value `0`.
+- `DayOfWeekRule`, `DaysOfWeekRule` and `DayTimeRule` refuse a value that is not a date.
+  Version 2.x raised an error.
+- A time range of `TimesOfDayRule` does not need a `timezone`. The default is `UTC`.
+- `OneOfRule` refuses a list or an object that it compares with a pattern. Version 2.x raised
+  an error.
 - `POST /validators/validate` returns the documented `500` body for every error.
 - `POST /validator-rules` does not return an `id` that does not exist.
 - The OpenAPI schemas agree with the responses, `created_at` and `updated_at`

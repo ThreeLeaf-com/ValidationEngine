@@ -9,6 +9,11 @@ use InvalidArgumentException;
  * A validation rule that checks if a given value is NOT present in a predefined array of disallowed values.
  * The disallowed values may include scalars, strings, or regular expressions.
  *
+ * Text that PHP can read as a regular expression is a pattern, also when a fixed text was meant: <code>[a]</code> matches
+ * each value that contains an <code>a</code>. To refuse such a text itself, write it as a pattern: <code>/^\[a\]$/D</code>.
+ *
+ * A value that cannot be compared with a pattern, for example a list, is refused.
+ *
  * @property array $disallowedValues The array of disallowed values (scalars or regex strings).
  */
 class NoneOfRule extends ValidationEngineRule
@@ -43,11 +48,16 @@ class NoneOfRule extends ValidationEngineRule
         foreach ($this->disallowedValues as $disallowedValue) {
             if (is_string($disallowedValue) && $this->isValidRegex($disallowedValue)) {
                 /* Regular Expression Check */
-                if (preg_match($disallowedValue, $value)) {
+                $matches = $this->matchesRegex($disallowedValue, $value);
+                if ($matches === null) {
+                    $fail("The $attribute cannot be compared with the disallowed pattern: $disallowedValue.");
+                    return;
+                }
+                if ($matches) {
                     $fail("The $attribute must not match the disallowed pattern: $disallowedValue.");
                     return;
                 }
-            } elseif ($value === $disallowedValue) {
+            } elseif ($this->equalsFixedValue($disallowedValue, $value)) {
                 /* Scalar value matched */
                 $fail("The $attribute must not be one of the disallowed values: " . var_export($disallowedValue, true) . '.');
                 return;

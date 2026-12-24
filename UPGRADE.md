@@ -127,6 +127,8 @@ twice. Some rules with bad data stop working instead of giving a wrong result:
 - a rule with a parameter name that its class does not have, for example `dayOfWeek` for
   `DaysOfWeekRule`, which needs `daysOfWeek`
 - a rule with an unknown day or timezone
+- a time rule with a start or end that is not in the format `HH:MM`. Write `09:00` for `9am`
+  and for `09:00:00`, and `23:59` for `24:00`.
 
 `ValidatorService` throws an exception when it evaluates such a rule. List the rules
 immediately after the upgrade, for example in `php artisan tinker`. The message names the
@@ -143,6 +145,19 @@ Rule::query()->lazyById()->each(function (Rule $rule) {
     }
 });
 ```
+
+The list does not contain time rules with a one-digit hour or with spaces, such as `9:00` or
+`" 09:00"`. They work, but version 2.x compared them as text and gave wrong results, so their
+results change. Find them with this query, and check that each time is the one that you want:
+
+```php
+Rule::query()->get()->filter(
+    fn (Rule $rule) => preg_match('/"(\s*\d:\d\d\s*|\s+\d\d:\d\d\s*|\d\d:\d\d\s+)"/', json_encode($rule->parameters)),
+);
+```
+
+`OneOfRule` and `NoneOfRule` read text such as `[a]` as a pattern, as in 2.x. See
+[Rule Types](docs/knowledge/features/rule-types.md).
 
 Optional: to store every rule in the new format, correct the rules in that list
 first, then run:

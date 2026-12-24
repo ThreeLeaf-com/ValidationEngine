@@ -2,7 +2,6 @@
 
 namespace ThreeLeaf\ValidationEngine\Rules;
 
-use Carbon\Carbon;
 use Closure;
 use InvalidArgumentException;
 use ThreeLeaf\ValidationEngine\Enums\DayOfWeek;
@@ -59,17 +58,17 @@ class DaysOfWeekRule extends ValidationEngineRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (empty($value)) {
-            $value = Carbon::now($this->timezone);
-        } else {
-            $value = Carbon::parse($value)->setTimezone($this->timezone);
+        $date = self::dateIn($value, $this->timezone);
+        if ($date === null) {
+            $fail("The $attribute is not a valid date.");
+            return;
         }
 
         foreach ($this->daysOfWeek as $dayOfWeek) {
             $dayOfWeekRule = new DayOfWeekRule($dayOfWeek, $this->timezone);
 
             $failed = false;
-            $dayOfWeekRule->validate($attribute, $value, function () use (&$failed) {
+            $dayOfWeekRule->validate($attribute, $date, function () use (&$failed) {
                 $failed = true;
             });
 
