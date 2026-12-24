@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services;
 
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator as LaravelValidator;
@@ -11,6 +12,7 @@ use ThreeLeaf\ValidationEngine\Enums\DayOfWeek;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 use ThreeLeaf\ValidationEngine\Rules\DayOfWeekRule;
 use ThreeLeaf\ValidationEngine\Rules\DayTimeRule;
+use ThreeLeaf\ValidationEngine\Rules\ValidationEngineRule;
 use ThreeLeaf\ValidationEngine\Services\RuleService;
 
 /** Test {@link RuleService}. */
@@ -57,7 +59,7 @@ class RuleServiceTest extends TestCase
     {
         $rule = new Rule();
         $rule->rule_type = DayTimeRule::class;
-        $rule->parameters = ['param' => 'value'];
+        $rule->parameters = ['startTime' => '09:00'];
 
         $ruleInstanceMock = $this->mock(ValidationRule::class);
 
@@ -114,9 +116,48 @@ class RuleServiceTest extends TestCase
         $this->assertFalse($built, 'The container should not build the class.');
     }
 
+    /** Test that both ways to build a rule use the make() method of a class that has its own. */
+    #[Test]
+    public function ownMakeMethodIsUsed()
+    {
+        $rule = new Rule(['rule_type' => RuleWithOwnMake::class, 'parameters' => ['list' => 'bad']]);
+
+        $this->assertFalse($rule->instantiateRule()->isValidFor('bad'));
+        $this->assertFalse($this->ruleService->compileRule($rule)->isValidFor('bad'));
+        $this->assertTrue($this->ruleService->compileRule($rule)->isValidFor('good'));
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->ruleService = app(RuleService::class);
+    }
+}
+
+/** A rule class of an application that takes other names than its constructor. */
+class RuleWithOwnMake extends ValidationEngineRule
+{
+    public function __construct(private readonly string $refused = '')
+    {
+    }
+
+    /** {@inheritDoc} */
+    public static function make(array $attributes): static
+    {
+        return new static($attributes['list']);
+    }
+
+    /** {@inheritDoc} */
+    public static function unknownAttributes(array $attributes): array
+    {
+        return array_values(array_diff(array_keys($attributes), ['list']));
+    }
+
+    /** {@inheritDoc} */
+    public function validate(string $attribute, mixed $value, Closure $fail): void
+    {
+        if ($value === $this->refused) {
+            $fail("The $attribute is refused.");
+        }
     }
 }

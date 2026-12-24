@@ -36,6 +36,11 @@ two paths differ in segment count.
 **whole request body** as the data to validate. The `validator_id` field is
 therefore also present in the validated data.
 
+The data of a JSON body is judged as the client sent it. Laravel's `TrimStrings` and
+`ConvertEmptyStringsToNull` middleware does not change it, because `RawJsonBody` undoes their
+changes. A rule therefore gives the same result through the API and in PHP. A value that
+middleware of the application set or removed stays: the client cannot replace it.
+
 `runValidatorById` matches the value against either `validator_id` or `name`,
 and requires `active_status` to be `Active`.
 

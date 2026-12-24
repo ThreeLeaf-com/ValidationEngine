@@ -177,7 +177,7 @@ constructor with side effects runs whenever the rule is loaded. The HTTP API als
 runs the constructor once to check a request. Throw `InvalidArgumentException`
 for a bad argument: the API returns its message with status `422`.
 
-The API refuses a parameter name that the constructor does not have. If your class
+The API and stored rules refuse a parameter name that the constructor does not have. If your class
 overrides `make()` and takes other names, override `unknownAttributes()` too.
 
 ## Optional HTTP API

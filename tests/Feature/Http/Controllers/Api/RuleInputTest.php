@@ -5,10 +5,14 @@ namespace Tests\Feature\Http\Controllers\Api;
 use Closure;
 use Error;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use stdClass;
 use Tests\Feature\TestCase;
 use ThreeLeaf\ValidationEngine\Enums\ActiveStatus;
@@ -265,6 +269,118 @@ class RuleInputTest extends TestCase
         $this->assertEquals([new stdClass()], array_column(json_decode($this->getJson('/api/rules')->content()), 'parameters'));
     }
 
+    /** Text that the input middleware of Laravel changes, inside the parameters. */
+    private const TEXT = ['disallowedValues' => ['', ' ', ' padded ', "line\n", 'N/A', null, ['nested' => ' x ']]];
+
+    /** Test that the text in the parameters is stored as sent, on POST, PUT and PATCH. */
+    #[Test]
+    public function textInParametersIsStoredUnchanged()
+    {
+        $body = ['attribute' => ' subject ', 'rule_type' => NoneOfRule::class, 'parameters' => self::TEXT];
+
+        $created = $this->postJson('/api/rules', $body)->assertCreated();
+        $this->assertSame('subject', $created->json('attribute'), 'The middleware should be active in this test.');
+        $this->assertSame(self::TEXT, $created->json('parameters'));
+        $this->assertSame(self::TEXT, json_decode($this->storedParameters(), true));
+
+        foreach (['PUT', 'PATCH'] as $method) {
+            $rule = Rule::sole();
+            $rule->update(['parameters' => ['disallowedValues' => ['other']]]);
+
+            $updated = $this->json($method, "/api/rules/$rule->rule_id", $body)->assertOk();
+            $this->assertSame(self::TEXT, $updated->json('parameters'));
+            $this->assertSame(self::TEXT, json_decode($this->storedParameters(), true));
+        }
+
+        $rule = Rule::sole()->instantiateRule();
+        $this->assertFalse($rule->isValidFor(''));
+        $this->assertFalse($rule->isValidFor(' padded '));
+        $this->assertTrue($rule->isValidFor('padded'));
+    }
+
+    /** Test that the API judges the data of a JSON body as sent, by the same comparison as a call in PHP. */
+    #[Test]
+    public function dataIsJudgedAsSent()
+    {
+        $entries = ['', ' padded '];
+        $rule = Rule::create(['attribute' => 'subject', 'rule_type' => NoneOfRule::class, 'parameters' => ['disallowedValues' => $entries]]);
+        $this->attachToValidator($rule->rule_id);
+
+        $this->validate('')->assertStatus(422);
+        $this->validate(' padded ')->assertStatus(422);
+        $this->validate('padded')->assertOk();
+        $this->validate(null)->assertOk();
+
+        $rule->update(['rule_type' => OneOfRule::class, 'parameters' => ['allowedValues' => $entries]]);
+        $this->validate('')->assertOk();
+        $this->validate(' padded ')->assertOk();
+        $this->validate('padded')->assertStatus(422);
+        $this->validate(null)->assertStatus(422);
+    }
+
+    /** Test that a client cannot replace a value that middleware of the application set, changed or removed. */
+    #[Test]
+    public function middlewareOfTheApplicationHasTheLastWord()
+    {
+        Route::pushMiddlewareToGroup('api', ChangeInputForTest::class);
+        foreach (['role' => 'guest', 'removed' => null, 'subject' => ' as sent '] as $attribute => $expected) {
+            Validator::query()->delete();
+            $rule = Rule::create(['attribute' => $attribute, 'rule_type' => OneOfRule::class, 'parameters' => ['allowedValues' => [$expected]]]);
+            $this->attachToValidator($rule->rule_id);
+
+            $this->postJson('/api/validators/validate', [
+                'validator_id' => 'subject-validator',
+                'role' => 'admin',
+                'removed' => 'from the client',
+                'subject' => ' as sent ',
+            ])->assertOk();
+        }
+    }
+
+    /**
+     * Test that an uploaded file cannot become a part of the parameters.
+     *
+     * @param array $path The place of the file in the parameters.
+     */
+    #[Test]
+    #[TestWith([['evil']], 'unknown name')]
+    #[TestWith([['disallowedValues', 1]], 'entry of a list')]
+    public function fileInParametersIsRefused(array $path)
+    {
+        $body = ['attribute' => 'a', 'rule_type' => NoneOfRule::class, 'parameters' => ['disallowedValues' => ['x']]];
+        data_set($body, ['parameters', ...$path], UploadedFile::fake()->create('a.txt', 1));
+
+        $this->post('/api/rules', $body, ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertOnlyJsonValidationErrors(['parameters' => 'must not contain a file']);
+        $this->assertDatabaseCount(Rule::TABLE_NAME, 0);
+    }
+
+    /** Test that empty text in place of the object is refused, also with the middleware that makes it null. */
+    #[Test]
+    public function emptyTextIsNotAnObject()
+    {
+        foreach (['', ' '] as $parameters) {
+            $this->postJson('/api/rules', ['attribute' => 'a', 'rule_type' => DayTimeRule::class, 'parameters' => $parameters])
+                ->assertStatus(422)
+                ->assertOnlyJsonValidationErrors('parameters');
+        }
+        $this->assertDatabaseCount(Rule::TABLE_NAME, 0);
+    }
+
+    /** Test that a request with form fields still works. The middleware has already changed its text. */
+    #[Test]
+    public function formFieldsAreAccepted()
+    {
+        $this->post('/api/rules', [
+            'attribute' => 'a',
+            'rule_type' => NoneOfRule::class,
+            'parameters' => ['disallowedValues' => [' x ']],
+        ])->assertCreated();
+
+        $this->assertSame('{"disallowedValues":["x"]}', $this->storedParameters());
+    }
+
     /**
      * Raw bodies with content that JSON cannot store.
      *
@@ -424,6 +540,19 @@ class RuleInputTest extends TestCase
     private function validate(mixed $value): TestResponse
     {
         return $this->postJson('/api/validators/validate', ['validator_id' => 'subject-validator', 'subject' => $value]);
+    }
+}
+
+/** Middleware of an application that decides about two fields. */
+class ChangeInputForTest
+{
+    /** Set one field and remove another. */
+    public function handle(Request $request, Closure $next): mixed
+    {
+        $request->merge(['role' => 'guest']);
+        $request->offsetUnset('removed');
+
+        return $next($request);
     }
 }
 

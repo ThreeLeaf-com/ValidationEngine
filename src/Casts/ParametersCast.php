@@ -4,15 +4,18 @@ namespace ThreeLeaf\ValidationEngine\Casts;
 
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
+use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use JsonException;
+use JsonSerializable;
+use stdClass;
 use ThreeLeaf\ValidationEngine\Models\Rule;
 
 /**
  * Casts the parameters of a {@link Rule} between a PHP array and a JSON object.
  *
- * It differs from the Laravel <code>json</code> cast in two ways:
+ * It differs from the Laravel <code>json</code> cast in these ways:
  *
  * - The JSON is always an object. Laravel writes an empty array as <code>[]</code>; this cast writes <code>{}</code>.
  * - It reads and accepts a JSON-encoded string. In version 2.x the documented way to create a rule encoded the
@@ -22,6 +25,9 @@ use ThreeLeaf\ValidationEngine\Models\Rule;
  */
 class ParametersCast implements CastsAttributes, SerializesCastableAttributes
 {
+    /** @var bool True, so that a rule gives an array immediately after it gets an object. Eloquent otherwise returns the object. */
+    public bool $withoutObjectCaching = true;
+
     /**
      * Get the parameters from the stored JSON.
      *
@@ -85,7 +91,8 @@ class ParametersCast implements CastsAttributes, SerializesCastableAttributes
      *
      * @param Model  $model      The rule.
      * @param string $key        The name of the attribute.
-     * @param mixed  $value      The parameters: an array with names as keys, a JSON object as a string, or null for none.
+     * @param mixed  $value      The parameters: an array with names as keys, an object that converts to one, a JSON object
+     *                           as a string, or null for none.
      * @param array  $attributes The stored attributes of the rule.
      *
      * @return string The JSON to store.
@@ -94,13 +101,38 @@ class ParametersCast implements CastsAttributes, SerializesCastableAttributes
      */
     public function set(Model $model, string $key, mixed $value, array $attributes): string
     {
-        $parameters = is_string($value) ? self::decode($value) : $value ?? [];
+        $parameters = match (true) {
+            is_string($value) => self::decode($value),
+            $value instanceof Arrayable => $value->toArray(),
+            $value instanceof JsonSerializable, $value instanceof stdClass => self::decode(self::encode($value)),
+            default => $value ?? [],
+        };
 
         if (!self::isNamed($parameters)) {
             throw new InvalidArgumentException("The $key must be a JSON object, with the constructor parameter names as keys.");
         }
 
-        return json_encode((object)$parameters, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        return self::encode((object)$parameters);
+    }
+
+    /**
+     * Encode a value as JSON text.
+     *
+     * A number such as 1.0 keeps its type, because the list rules compare types.
+     *
+     * @param object $value The value.
+     *
+     * @return string The JSON text.
+     *
+     * @throws InvalidArgumentException If JSON cannot express the value.
+     */
+    private static function encode(object $value): string
+    {
+        try {
+            return json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        } catch (JsonException $exception) {
+            throw new InvalidArgumentException("The parameters contain a value that JSON cannot express: {$exception->getMessage()}", previous: $exception);
+        }
     }
 
     /**

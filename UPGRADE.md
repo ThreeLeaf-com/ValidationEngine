@@ -31,8 +31,8 @@ Rule::create([/* ... */ 'parameters' => ['allowedValues' => ['US']]]);
 $parameters = $rule->parameters;
 ```
 
-`Rule::create()` still accepts a JSON-encoded object. `json_decode()` on the
-array fails.
+`Rule::create()` still accepts a JSON-encoded object, and an object or collection with
+names. `json_decode()` on the array fails.
 
 ## 3. Decide about the HTTP API
 
@@ -113,13 +113,24 @@ Do this only if your application uses the HTTP API.
 - Send every parameter in each `PUT` and `PATCH` request. An update without
   `parameters` clears the stored value.
 - Expect `422` for a parameter name that the rule class does not have.
+- Expect an object in every response too, also for a rule from 2.x. Remove
+  `JSON.parse(rule.parameters)` from your client.
+- Text in `parameters`, and the data that you send to `/validators/validate`, is used as you
+  send it. The API does not remove spaces, and an empty string stays an empty string. This applies to a JSON body
+  only: Laravel changes the text of form fields before the package reads them.
 
 ## 5. Check the stored rules
 
 A data migration is not necessary. Version 3 reads parameters that 2.x encoded
-twice. Some rules with bad data stop working instead of giving a wrong result, for
-example a rule with an unknown day or timezone. List them after the upgrade, for
-example in `php artisan tinker`:
+twice. Some rules with bad data stop working instead of giving a wrong result:
+
+- a rule with a parameter name that its class does not have, for example `dayOfWeek` for
+  `DaysOfWeekRule`, which needs `daysOfWeek`
+- a rule with an unknown day or timezone
+
+`ValidatorService` throws an exception when it evaluates such a rule. List the rules
+immediately after the upgrade, for example in `php artisan tinker`. The message names the
+unknown parameters, or gives the first wrong value:
 
 ```php
 use ThreeLeaf\ValidationEngine\Models\Rule;
@@ -197,7 +208,8 @@ Otherwise the ID methods can leave rules out.
 ## 7. Check your own rule classes
 
 - A rule class with its own `make()` that takes other names than the constructor
-  must override `unknownAttributes()`.
+  must override `unknownAttributes()`. Otherwise the API and the stored rules of that class
+  are refused.
 - The rules API runs the constructor of a rule class to check a request. Keep
   constructors free of side effects.
 - If your application generates OpenAPI documents from this package, use a

@@ -47,9 +47,9 @@ supplies it.
 ## Behavior
 
 `Rule::instantiateRule()` turns the row into a live rule object. It checks
-that the class is a concrete rule class and that the parameters are an object,
-throws `InvalidArgumentException` when either check fails, then calls the static `make()` factory with the stored
-parameters. See [Rule Persistence and Instantiation](/features/rule-persistence-and-instantiation.md).
+that the class is a concrete rule class, that the parameters are an object and that the
+class has each parameter name. It throws `InvalidArgumentException` when a check fails, then
+calls the static `make()` factory with the stored parameters. See [Rule Persistence and Instantiation](/features/rule-persistence-and-instantiation.md).
 
 # Examples
 

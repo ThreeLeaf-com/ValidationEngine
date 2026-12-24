@@ -51,8 +51,12 @@ answers a refused body with a redirect.
   sets them to the empty object. It does not keep the stored value.
 - An unknown parameter name gets `422`. A misspelled name would otherwise give a rule
   with the default value.
-- In an application that uses Laravel's `ConvertEmptyStringsToNull` middleware (the
-  default), an empty string arrives as `null` and also means an empty object.
+- An empty string in place of the object gets `422`.
+- Laravel's `TrimStrings` and `ConvertEmptyStringsToNull` middleware changes text deep
+  inside an array, and `""` and `null` are different values for `OneOfRule` and `NoneOfRule`.
+  `RawJsonBody` undoes these two changes: it compares each value with the raw JSON body. A
+  value that middleware of the application set, changed or removed stays as it is. The text
+  of form fields cannot be recovered, so send JSON.
 - An enum argument takes the value of the case, for example `"Monday"`.
 
 After the field checks, `RuleRequest` builds the rule once with

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Log;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\Response as HttpCodes;
 use ThreeLeaf\ValidationEngine\Http\Controllers\Controller;
+use ThreeLeaf\ValidationEngine\Http\RawJsonBody;
 use ThreeLeaf\ValidationEngine\Http\Requests\ValidatorRequest;
 use ThreeLeaf\ValidationEngine\Models\Validator;
 use ThreeLeaf\ValidationEngine\Services\ValidatorService;
@@ -278,7 +279,7 @@ class ValidatorController extends Controller
     public function doValidation(Request $request): JsonResponse
     {
         $validator_id = $request->input('validator_id');
-        $data = $request->all();
+        $data = RawJsonBody::restore($request, $request->all());
 
         try {
             $isValid = $this->validatorService->runValidatorById($validator_id, $data);

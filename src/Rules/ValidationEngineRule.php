@@ -128,8 +128,8 @@ abstract class ValidationEngineRule implements ValidationRule, Arrayable, ArrayA
     /**
      * Find the attributes that are not constructor parameters.
      *
-     * {@link self::make()} ignores them. The API refuses them, because a misspelled name otherwise gives a rule with
-     * the default value. A subclass that takes other attributes in its own make() overrides this method too.
+     * {@link self::make()} ignores them. The API and a stored rule refuse them, because a misspelled name otherwise gives
+     * a rule with the default value. A subclass that takes other attributes in its own make() overrides this method too.
      *
      * @param array $attributes The attributes, by name.
      *
