@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Application;
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\DB;
 use Orchestra\Testbench\TestCase as OrchestraTestCase;
 use ThreeLeaf\ValidationEngine\Providers\ValidationServiceProvider;
@@ -46,9 +47,10 @@ abstract class TestCase extends OrchestraTestCase
      */
     protected function getEnvironmentSetUp($app): void
     {
-        /* Use SQLite in-memory database for testing. */
+        /* An in-memory SQLite database, unless VALIDATION_ENGINE_TEST_DB contains the URL of an empty database. */
+        $url = getenv('VALIDATION_ENGINE_TEST_DB');
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
+        $app['config']->set('database.connections.testing', $url ? (new ConfigurationUrlParser())->parseConfiguration($url) : [
             'driver' => 'sqlite',
             'database' => ':memory:',
             'prefix' => '',
@@ -69,6 +71,7 @@ abstract class TestCase extends OrchestraTestCase
         $app['config']->set('validation-engine.routes', [
             'enabled' => true,
             'middleware' => ['api', AllowEveryRequest::class],
+            'protecting_middleware' => [AllowEveryRequest::class],
         ]);
     }
 }

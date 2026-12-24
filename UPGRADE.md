@@ -43,11 +43,38 @@ register the routes, and version 3 does not either. An application that uses onl
 models and `ValidatorService` is in this group. So is ThreeLeaf.com: on 23 December
 2026, its route files do not include this package, so it needs no route change.
 
-**Your application includes `routes/api.php`.** The include still works when its route
-group has middleware that checks who sends the request, for example `auth:sanctum`.
-With no middleware, or only `api`, `web` or `throttle`, the application does not start,
-and a `LogicException` gives the reason. This is true also when your `api` group itself
-contains the check: name the middleware in the route group too.
+**Your application includes `routes/api.php`.** Do these two steps.
+
+First, check the route group of the include. It must contain one of these, directly, through
+an alias or in a middleware group:
+
+- `auth`, `auth.basic` or `can`, for example `auth:sanctum`. An own subclass of Laravel's
+  `Authenticate` counts when it overrides `redirectTo()` only.
+- your own middleware class that refuses requests without permission. Create
+  `config/validation-engine.php` **before** you install version 3, and name the class there:
+
+```php
+<?php
+
+return [
+    'routes' => [
+        'protecting_middleware' => [App\Http\Middleware\EnsureAdmin::class],
+    ],
+];
+```
+
+Otherwise the application does not start, Artisan commands included, and a `LogicException`
+gives the reason. Middleware that `withoutMiddleware()` removes does not count.
+
+Second, clear the route cache immediately after you install version 3:
+
+```bash
+php artisan route:clear
+```
+
+A route cache from version 2.x keeps the old routes, with the middleware that they had
+then. Version 3 cannot check those routes. Without this step, routes that had no
+protection stay open.
 
 To let the package register the routes instead, remove the include and publish the
 configuration:
@@ -68,6 +95,10 @@ php artisan vendor:publish --tag=validation-engine-config
 Define the ability `manage-validation` in your application. Until you do, `can:` refuses
 every request. Do not keep the include and the setting together: the routes are then
 registered twice. If you cache routes, run `php artisan route:cache` after a change.
+
+The names of the routes that the package registers start with `validation-engine.`, for
+example `route('validation-engine.rules.index')`. The names of your own include do not
+change.
 
 The form requests have no `authorize()` method now. Remove `parent::authorize()` from a
 subclass.

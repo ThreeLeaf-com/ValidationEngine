@@ -11,6 +11,9 @@ class ValidationServiceProvider extends ServiceProvider
     /** @var string The path of the package configuration. */
     private const CONFIG_PATH = __DIR__ . '/../../config/validation-engine.php';
 
+    /** @var string The start of each route name. Without it, an own resource <code>rules</code> of the application stops <code>route:cache</code>. */
+    private const ROUTE_NAME_PREFIX = 'validation-engine.';
+
     /** Merge the default configuration. */
     public function register(): void
     {
@@ -50,6 +53,7 @@ class ValidationServiceProvider extends ServiceProvider
 
         /* The defaults are repeated, because an application can replace the routes array and leave keys out. */
         Route::prefix(config('validation-engine.routes.prefix') ?? 'api')
+            ->name(self::ROUTE_NAME_PREFIX)
             ->middleware(config('validation-engine.routes.middleware') ?? [])
             ->group(fn() => $this->loadRoutesFrom(__DIR__ . '/../../routes/api.php'));
     }

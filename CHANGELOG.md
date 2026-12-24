@@ -17,9 +17,16 @@ The [upgrade notes](UPGRADE.md) give the steps from 2.x.
   Composer refuses an install in a Laravel 12 application.
 - The API routes are off until the application turns them on with
   `validation-engine.routes.enabled` and names the middleware that protects them.
-- `routes/api.php` throws `LogicException` when the route group has no middleware that
-  checks who sends the request. The `api`, `web` and `throttle` middleware do not count.
-  An application that includes the file in such a group does not start.
+- `routes/api.php` throws `LogicException` when the route group has no middleware that is
+  known to check who sends the request: Laravel's `auth`, `auth.basic` or `can`, or a class
+  of the application that `validation-engine.routes.protecting_middleware` names. The check reads the list that
+  Laravel runs, with aliases, groups and exclusions resolved. An application that includes
+  the file in a group without such middleware does not start. A request to a route that
+  loses its protection later, or in a route cache, gets status `500`.
+- The routes that the package registers have names that start with `validation-engine.`, for
+  example `validation-engine.rules.index`. An own `rules` or `validators` resource of the
+  application therefore keeps its names. The names do not change when the application
+  includes `routes/api.php` itself.
 - `RuleRequest`, `ValidatorRequest` and `ValidatorRuleRequest` have no `authorize()`
   method. It always returned `true`. A subclass that calls `parent::authorize()` fails.
 - A validator skips its inactive rules, and evaluates the others in the order of
