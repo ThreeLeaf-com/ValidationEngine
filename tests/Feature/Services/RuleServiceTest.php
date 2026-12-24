@@ -5,7 +5,6 @@ namespace Tests\Feature\Services;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator as LaravelValidator;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\TestCase;
 use ThreeLeaf\ValidationEngine\Enums\DayOfWeek;
@@ -25,13 +24,11 @@ class RuleServiceTest extends TestCase
     public function validateRules()
     {
         $rule = new Rule();
+        $rule->attribute = 'time';
         $rule->rule_type = DayTimeRule::class;
-        $rule->parameters = [];
+        $rule->parameters = ['startTime' => '09:00', 'endTime' => '17:00'];
 
-        LaravelValidator::shouldReceive('make')->andReturnSelf();
-        LaravelValidator::shouldReceive('passes')->andReturn(true);
-
-        $isValid = $this->ruleService->validateRules([$rule], ['key' => 'value']);
+        $isValid = $this->ruleService->validateRules([$rule], ['time' => '2026-09-07 10:00:00']);
 
         $this->assertTrue($isValid, 'The data should be valid with valid rules.');
     }
@@ -41,14 +38,11 @@ class RuleServiceTest extends TestCase
     public function validateRulesInvalidRule()
     {
         $rule = new Rule();
+        $rule->attribute = 'time';
         $rule->rule_type = DayTimeRule::class;
-        $rule->parameters = ['endTime' => '00:01'];
+        $rule->parameters = ['startTime' => '09:00', 'endTime' => '17:00'];
 
-        // Mock Laravel Validator to fail
-        LaravelValidator::shouldReceive('make')->andReturnSelf();
-        LaravelValidator::shouldReceive('passes')->andReturn(false);
-
-        $isValid = $this->ruleService->validateRules([$rule], ['key' => 'invalid_value']);
+        $isValid = $this->ruleService->validateRules([$rule], ['time' => '2026-09-07 17:01:00']);
 
         $this->assertFalse($isValid, 'The data should be invalid with invalid rules.');
     }

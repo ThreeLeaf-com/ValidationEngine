@@ -103,13 +103,14 @@ class EnumRule extends ValidationEngineRule
     /**
      * Convert the given input to an enum instance using the value or name.
      *
-     * @param mixed $input The input to convert.
+     * @param mixed $input The input to convert. An empty text, a boolean and an array are never a case.
      *
      * @return UnitEnum|null The matched enum instance, or null if not found.
      */
     public function convertToEnum(mixed $input): ?UnitEnum
     {
-        if (empty($input)) {
+        if ($input === null || $input === '' || is_bool($input) || is_array($input)) {
+            /* PHP converts false to 0 and true to 1, and a case can have these values. The number 0 itself is a value. */
             $convertedEnum = null;
         } elseif ($input instanceof $this->enumClass) {
             $convertedEnum = $input;
@@ -118,7 +119,7 @@ class EnumRule extends ValidationEngineRule
                 /* Only a backed enum has values; the cases of a pure enum have names only. */
                 $enumInstance = is_subclass_of($this->enumClass, BackedEnum::class) ? $this->enumClass::tryFrom($input) : null;
             } catch (TypeError) {
-                /* Text for an enum with integer values can still be the name of a case. An array is never a case. */
+                /* Text for an enum with integer values can still be the name of a case. */
                 $enumInstance = null;
             }
 

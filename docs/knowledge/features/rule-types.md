@@ -55,12 +55,48 @@ Checks that a value is a case of `$enumClass` and is in `$allowedValues`. When
 and converts
 through `convertToEnum()` and `convertToEnumByName()`.
 
+A case with the value `0` is a case like others. An empty text, a boolean and a list are
+never a case.
+
+### OneOfRule and NoneOfRule
+
+An entry of the list is a fixed value or a regular expression. A fixed value must be equal in
+type and content. `OneOfRule` accepts a value that is equal to an entry or matches a pattern,
+and `NoneOfRule` refuses it.
+
+**Text is a pattern when PHP can read it as one.** PHP accepts brackets as delimiters, so
+these texts are patterns, not fixed text:
+
+| Entry    | Matches                         |
+| -------- | ------------------------------- |
+| `[a]`    | each value that contains `a`    |
+| `(none)` | each value that contains `none` |
+| `/home/` | each value that contains `home` |
+| `#1#`    | each value that contains `1`    |
+
+To mean the text itself, write a pattern with escaped characters and both anchors, for
+example `/^\[a\]$/D` for `[a]`. `preg_quote()` escapes a text. A pattern without anchors
+matches a part of the value.
+
+Text that looks like a pattern but is not valid, for example `/[/`, is a fixed text. The
+rule does not report it, so test each pattern.
+
+A pattern reads a number as text, and a missing value as an empty text. PHP cannot compare
+some values with a pattern: a list or an object, text that is not UTF-8 with a `/u` pattern,
+and text for which the pattern needs more steps than `pcre.backtrack_limit` or the JIT stack
+permits. `NoneOfRule` refuses such a value, because it cannot show that the value is permitted.
+For `OneOfRule`, the value does not match the pattern.
+
 ### Days and timezones
 
 `DaysOfWeekRule` accepts cases of `DayOfWeek` or their values. `DaysOfWeekRule`,
 `DayOfWeekRule` and `TimeOfDayRule` throw `InvalidArgumentException` for a
 timezone that does not exist, and `DaysOfWeekRule` also does so for an unknown
 day.
+
+The day and time rules evaluate a date object, a date as text or a Unix timestamp. A missing
+value or an empty text means the current time. A timestamp is a number, not text. A date is any
+text that Carbon can read, `tomorrow` included. The rules refuse every other value.
 
 ### DayTimeRule
 
@@ -74,7 +110,13 @@ in effect, always valid.
 ### Time rules
 
 `TimeOfDayRule` takes a single start/end pair. `TimesOfDayRule` takes an array of
-ranges and overrides `toArray()` to serialize them.
+ranges and overrides `toArray()` to serialize them. A range has a `startTime`, an
+`endTime` and optionally a `timezone`.
+
+A start or end has the format `HH:MM`, from `00:00` to `23:59`. `9:00` becomes `09:00`. Other
+text throws `InvalidArgumentException`. Both limits are part of the range: `17:00` includes
+`17:00:59`. A range over midnight, with a start after the end, accepts nothing. Use
+`TimesOfDayRule` with two ranges for it.
 
 `TimeOfDayRule` defaults all three parameters to `null`, unlike `DayTimeRule`,
 which supplies concrete string defaults.

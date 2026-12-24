@@ -9,6 +9,9 @@ use InvalidArgumentException;
  * A validation rule that checks if a given value is present in a predefined array of allowed values.
  * The allowed values may include scalars, strings, or valid regular expressions.
  *
+ * Text that PHP can read as a regular expression is a pattern, also when a fixed text was meant: <code>[a]</code> matches
+ * each value that contains an <code>a</code>. To accept such a text itself, write it as a pattern: <code>/^\[a\]$/D</code>.
+ *
  * @property array $allowedValues The array of allowed values (scalars or regex strings).
  */
 class OneOfRule extends ValidationEngineRule
@@ -43,11 +46,11 @@ class OneOfRule extends ValidationEngineRule
         foreach ($this->allowedValues as $allowedValue) {
             if (is_string($allowedValue) && $this->isValidRegex($allowedValue)) {
                 /* Regular Expression Check */
-                if (preg_match($allowedValue, $value)) {
+                if ($this->matchesRegex($allowedValue, $value) === true) {
                     $isMatched = true;
                     break;
                 }
-            } elseif ($value === $allowedValue) {
+            } elseif ($this->equalsFixedValue($allowedValue, $value)) {
                 /* Scalar value matched */
                 $isMatched = true;
                 break;
